@@ -51,14 +51,16 @@ interface ElectronRemoteLike {
 }
 
 async function getElectronRemote(): Promise<ElectronRemoteLike | null> {
+  // Obsidian's plugin sandbox is CJS: require() resolves "electron" and
+  // "@electron/remote" at runtime, while dynamic import() does not.
   try {
-    const electron = (await import("electron")) as { remote?: ElectronRemoteLike };
+    const electron = require("electron") as { remote?: ElectronRemoteLike };
     if (electron?.remote?.BrowserWindow) return electron.remote;
   } catch {
     // electron only resolves inside the Obsidian desktop runtime
   }
   try {
-    const remote = (await import("@electron/remote")) as unknown as ElectronRemoteLike;
+    const remote = require("@electron/remote") as ElectronRemoteLike;
     if (remote?.BrowserWindow) return remote;
   } catch {
     // @electron/remote only resolves inside the Obsidian desktop runtime
