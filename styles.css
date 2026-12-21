@@ -1,0 +1,472 @@
+/* ==========================================================================
+   Readify TTS & AI Reader — Scoped Styles (.readify-tts-*)
+   Zero collision with Obsidian core, pdf-plus, edge-tts, or note-reader.
+   ========================================================================== */
+
+:root {
+  --readify-tts-sentence-bg: rgba(107, 121, 251, 0.22);
+  --readify-tts-word-bg: rgba(255, 106, 0, 0.36);
+  --readify-tts-accent: #ff6a00;
+}
+
+/* --- CodeMirror 6 Editor Highlights --- */
+.cm-editor .readify-tts-sentence-hl {
+  background-color: var(--readify-tts-sentence-bg);
+  border-radius: 3px;
+  transition: background-color 0.12s ease;
+}
+
+.cm-editor .readify-tts-word-hl {
+  background-color: var(--readify-tts-word-bg);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 106, 0, 0.35);
+}
+
+/* --- Reading View CSS Custom Highlight API (zero DOM mutation) --- */
+::highlight(readify-sentence) {
+  background-color: var(--readify-tts-sentence-bg);
+}
+
+::highlight(readify-word) {
+  background-color: var(--readify-tts-word-bg);
+}
+
+/* --- Reading View Fallback & PDF.js Non-Destructive Overlay --- */
+.readify-tts-dom-overlay,
+.readify-tts-pdf-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.readify-tts-overlay-sentence {
+  position: absolute;
+  background-color: var(--readify-tts-sentence-bg);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.readify-tts-overlay-word {
+  position: absolute;
+  background-color: var(--readify-tts-word-bg);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* --- Floating Capsule Player --- */
+.readify-tts-floating-root {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 90;
+  font-family: var(--font-interface);
+  user-select: none;
+}
+
+.readify-tts-hidden {
+  display: none !important;
+}
+
+.readify-tts-capsule {
+  width: 332px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  backdrop-filter: blur(10px);
+}
+
+.readify-tts-capsule-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+}
+
+.readify-tts-capsule-header:active {
+  cursor: grabbing;
+}
+
+.readify-tts-drag-handle {
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+}
+
+.readify-tts-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.readify-tts-counter {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.readify-tts-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.readify-tts-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.readify-tts-progress-track:hover {
+  height: 7px;
+}
+
+.readify-tts-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6b79fb, var(--readify-tts-accent));
+  transition: width 0.12s linear;
+}
+
+.readify-tts-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.readify-tts-time-current {
+  color: var(--text-normal);
+  font-weight: 500;
+}
+
+.readify-tts-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.readify-tts-skip-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.readify-tts-skip-btn:hover {
+  border-color: var(--readify-tts-accent);
+  color: var(--readify-tts-accent);
+}
+
+.readify-tts-util-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.readify-tts-voice-trigger {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.readify-tts-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.readify-tts-icon-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.readify-tts-btn-primary {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--readify-tts-accent);
+  color: #ffffff;
+}
+
+.readify-tts-btn-primary:hover {
+  background: #e65c00;
+}
+
+.readify-tts-btn-accent {
+  color: var(--readify-tts-accent);
+}
+
+.readify-tts-export-stop-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 77, 79, 0.45);
+  background: rgba(255, 77, 79, 0.14);
+  color: var(--text-error);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.readify-tts-export-stop-btn:hover {
+  background: rgba(255, 77, 79, 0.24);
+}
+
+.readify-tts-inline-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.readify-tts-inline-icon svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.readify-tts-pill-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.readify-tts-pill-btn:hover {
+  border-color: var(--readify-tts-accent);
+  color: var(--readify-tts-accent);
+}
+
+.readify-tts-status {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  background: var(--background-secondary);
+  border-radius: 8px;
+  padding: 6px 8px;
+  max-height: 46px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.readify-tts-status.is-error {
+  color: var(--text-error);
+  background: rgba(255, 77, 79, 0.12);
+}
+
+.readify-tts-mini-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  cursor: grab;
+}
+
+.readify-tts-icon-btn.is-spinning svg {
+  animation: readify-spin 1s linear infinite;
+}
+
+@keyframes readify-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* --- Speed & Voice Popover --- */
+.readify-tts-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 312px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+  padding: 10px;
+}
+
+.readify-tts-popover-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-normal);
+  margin-bottom: 8px;
+}
+
+.readify-tts-speed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.readify-tts-speed-chip {
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.readify-tts-speed-chip.is-active,
+.readify-tts-speed-chip:hover {
+  border-color: var(--readify-tts-accent);
+  background: rgba(255, 106, 0, 0.14);
+  color: var(--readify-tts-accent);
+  font-weight: 600;
+}
+
+.readify-tts-provider-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.readify-tts-provider-tab {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.readify-tts-provider-tab.is-active {
+  background: var(--readify-tts-accent);
+  border-color: var(--readify-tts-accent);
+  color: #ffffff;
+}
+
+.readify-tts-voice-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.readify-tts-voice-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.readify-tts-voice-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.readify-tts-voice-item.is-active {
+  border-color: var(--readify-tts-accent);
+  background: rgba(255, 106, 0, 0.12);
+}
+
+.readify-tts-voice-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.readify-tts-voice-lang {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.readify-tts-voice-loading {
+  padding: 12px 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.readify-tts-action-primary {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: none;
+  background: var(--readify-tts-accent);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.readify-tts-action-primary:hover {
+  background: #e65c00;
+}
+
+.readify-tts-adv-details {
+  margin: 8px 0 14px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.readify-tts-adv-details > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
