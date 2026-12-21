@@ -21,8 +21,6 @@ export class ReadifySettingTab extends PluginSettingTab {
     containerEl.empty();
     const s: ReadifyPluginSettings = this.plugin.pluginSettings;
 
-    new Setting(containerEl).setName("TTS Reader 设置").setHeading();
-
     // === 1. Active Engine & Playback ===
     new Setting(containerEl).setName("1. 朗读引擎与播放控制").setHeading();
 

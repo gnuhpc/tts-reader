@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- Remove the plugin name from the settings page heading (community review:
+  Obsidian already shows the plugin name above the settings tab).
+
 ## 1.6.0
 
 - Community review fixes: settings page headings now use `Setting.setHeading()`,
