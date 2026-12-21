@@ -33,9 +33,12 @@ interface ObsidianRequestUrlFn {
   }>;
 }
 
-async function getObsidianRequestUrl(): Promise<ObsidianRequestUrlFn | null> {
+function getObsidianRequestUrlSync(): ObsidianRequestUrlFn | null {
   try {
-    const obs = (await import("obsidian")) as { requestUrl?: ObsidianRequestUrlFn };
+    // Obsidian's plugin sandbox is CJS: require() resolves "obsidian" at
+    // runtime, while dynamic import() does not. requestUrl goes through
+    // Electron's network stack (trusted system CAs), unlike Node.js TLS.
+    const obs = require("obsidian") as { requestUrl?: ObsidianRequestUrlFn };
     if (typeof obs?.requestUrl === "function") {
       return obs.requestUrl;
     }
@@ -55,7 +58,7 @@ export async function httpRequest(options: HttpRequestOptions): Promise<HttpResp
     throw new DOMException("Aborted", "AbortError");
   }
 
-  const reqUrl = await getObsidianRequestUrl();
+  const reqUrl = getObsidianRequestUrlSync();
   if (reqUrl) {
     const res = await reqUrl({
       url: options.url,
