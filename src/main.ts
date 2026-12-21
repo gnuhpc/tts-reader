@@ -67,7 +67,7 @@ export default class ReadifyTtsPlugin extends Plugin {
     );
 
     // Ribbon icon
-    this.addRibbonIcon("headphones", "Readify TTS：朗读当前文档 / 悬浮播放器", () => {
+    this.addRibbonIcon("headphones", "TTS Reader：朗读当前文档 / 悬浮播放器", () => {
       const snap = this.controller.getSnapshot();
       if (snap.status === "playing" || snap.status === "paused") {
         this.floatingPlayer.toggle();
@@ -79,43 +79,43 @@ export default class ReadifyTtsPlugin extends Plugin {
     // Commands
     this.addCommand({
       id: "read-active-document",
-      name: "Readify TTS: 朗读当前文档（Markdown / PDF）",
+      name: "朗读当前文档（Markdown / PDF）",
       callback: () => void this.startReadingActiveDocument({ resumeSaved: true }),
     });
 
     this.addCommand({
       id: "read-from-cursor",
-      name: "Readify TTS: 从当前光标 / 当前页开始朗读",
+      name: "从当前光标 / 当前页开始朗读",
       callback: () => void this.startReadingActiveDocument({ fromCursor: true }),
     });
 
     this.addCommand({
       id: "read-selection",
-      name: "Readify TTS: 朗读选中内容",
+      name: "朗读选中内容",
       callback: () => void this.startReadingActiveDocument({ selectionOnly: true }),
     });
 
     this.addCommand({
       id: "export-document-audio",
-      name: "Readify TTS: 导出当前文档为音频文件（MP3 / WAV）",
+      name: "导出当前文档为音频文件（MP3 / WAV）",
       callback: () => void this.exportActiveDocumentAudio({ selectionOnly: false }),
     });
 
     this.addCommand({
       id: "export-selection-audio",
-      name: "Readify TTS: 导出选中内容为音频文件（MP3 / WAV）",
+      name: "导出选中内容为音频文件（MP3 / WAV）",
       callback: () => void this.exportActiveDocumentAudio({ selectionOnly: true }),
     });
 
     this.addCommand({
       id: "cancel-audio-export",
-      name: "Readify TTS: 取消正在进行的音频导出",
+      name: "取消正在进行的音频导出",
       callback: () => this.cancelActiveExport(),
     });
 
     this.addCommand({
       id: "toggle-play-pause",
-      name: "Readify TTS: 播放 / 暂停",
+      name: "播放 / 暂停",
       callback: () => {
         const snap = this.controller.getSnapshot();
         if (snap.totalSegments === 0) {
@@ -128,37 +128,37 @@ export default class ReadifyTtsPlugin extends Plugin {
 
     this.addCommand({
       id: "stop-reading",
-      name: "Readify TTS: 停止朗读",
+      name: "停止朗读",
       callback: () => this.controller.stop(true),
     });
 
     this.addCommand({
       id: "next-sentence",
-      name: "Readify TTS: 下一句",
+      name: "下一句",
       callback: () => void this.controller.next(),
     });
 
     this.addCommand({
       id: "prev-sentence",
-      name: "Readify TTS: 上一句",
+      name: "上一句",
       callback: () => void this.controller.prev(),
     });
 
     this.addCommand({
       id: "seek-backward-10s",
-      name: "Readify TTS: 快退 10 秒 (-10s)",
+      name: "快退 10 秒 (-10s)",
       callback: () => void this.controller.seekBy(-10),
     });
 
     this.addCommand({
       id: "seek-forward-10s",
-      name: "Readify TTS: 快进 10 秒 (+10s)",
+      name: "快进 10 秒 (+10s)",
       callback: () => void this.controller.seekBy(10),
     });
 
     this.addCommand({
       id: "speed-up",
-      name: "Readify TTS: 加快语速 (+0.25x)",
+      name: "加快语速 (+0.25x)",
       callback: () => {
         const next = Math.min(3.0, this.pluginSettings.playbackRate + 0.25);
         void this.controller.setRate(next);
@@ -168,7 +168,7 @@ export default class ReadifyTtsPlugin extends Plugin {
 
     this.addCommand({
       id: "speed-down",
-      name: "Readify TTS: 减慢语速 (-0.25x)",
+      name: "减慢语速 (-0.25x)",
       callback: () => {
         const next = Math.max(0.5, this.pluginSettings.playbackRate - 0.25);
         void this.controller.setRate(next);
@@ -178,13 +178,13 @@ export default class ReadifyTtsPlugin extends Plugin {
 
     this.addCommand({
       id: "toggle-floating-player",
-      name: "Readify TTS: 显示 / 隐藏悬浮播放器",
+      name: "显示 / 隐藏悬浮播放器",
       callback: () => this.floatingPlayer.toggle(),
     });
 
     this.addCommand({
       id: "readify-login",
-      name: "Readify TTS: 网页一键登录 Readify 账号",
+      name: "网页一键登录 Readify 账号",
       callback: () => this.openReadifyLoginModal(),
     });
 
@@ -195,26 +195,26 @@ export default class ReadifyTtsPlugin extends Plugin {
         if (hasSel) {
           menu.addItem((item) =>
             item
-              .setTitle("Readify: 朗读选中内容")
+              .setTitle("朗读选中内容")
               .setIcon("headphones")
               .onClick(() => void this.startReadingActiveDocument({ selectionOnly: true }))
           );
           menu.addItem((item) =>
             item
-              .setTitle("Readify: 导出选中内容为音频")
+              .setTitle("导出选中内容为音频")
               .setIcon("download")
               .onClick(() => void this.exportActiveDocumentAudio({ selectionOnly: true }))
           );
         }
         menu.addItem((item) =>
           item
-            .setTitle("Readify: 从光标处开始朗读")
+            .setTitle("从光标处开始朗读")
             .setIcon("play")
             .onClick(() => void this.startReadingActiveDocument({ fromCursor: true }))
         );
         menu.addItem((item) =>
           item
-            .setTitle("Readify: 导出当前文档为音频")
+            .setTitle("导出当前文档为音频")
             .setIcon("file-audio")
             .onClick(() => void this.exportActiveDocumentAudio({ selectionOnly: false }))
         );

@@ -126,7 +126,7 @@ export class FloatingPlayer {
 
     this.titleEl = document.createElement("span");
     this.titleEl.className = "readify-tts-title";
-    this.titleEl.textContent = "Readify TTS";
+    this.titleEl.textContent = "TTS Reader";
 
     this.progressTextEl = document.createElement("span");
     this.progressTextEl.className = "readify-tts-counter";
