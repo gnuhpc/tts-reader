@@ -1,6 +1,41 @@
 # TTS Reader for Obsidian (`tts-reader`)
 
-为 Obsidian 打造的多引擎 AI 朗读、实时高亮跟随与音频导出插件：深度清洗 Markdown 语法（绝不把语法读出声）、句/词双层高亮、可拖拽悬浮播放器、可插拔 TTS 引擎（Edge / Readify / OpenAI / 百炼 / 系统语音）与 MP3/WAV 无损导出。
+A multi-engine text-to-speech reader for Obsidian. It reads Markdown notes and PDFs aloud with real-time sentence/word highlighting, a draggable floating player, lossless speed control, per-document resume, a 200 MB synthesized-audio disk cache, and MP3/WAV export. Markdown syntax is deeply cleaned before speaking, so frontmatter, tags, wiki-links, code blocks and callout markers are never read out loud.
+
+## Features
+
+- **Five pluggable TTS backends**: Edge Neural TTS (free, word-level timestamps), Readify AI speech gateway (300+ voices, no login required), any OpenAI-compatible endpoint, Alibaba DashScope, and the built-in Web Speech engine as an offline fallback.
+- **Follow-along highlighting in every view**: CodeMirror 6 decorations in live preview, zero-DOM `CSS.highlights` in reading view, and a non-destructive overlay for PDFs.
+- **Per-document reading position memory**: pause, restart Obsidian, or stop — playback resumes from the exact within-sentence offset, remapped intelligently if the note was edited.
+- **Audio disk cache (default 200 MB, LRU)**: segments synthesized while reading are reused verbatim when exporting, and survive restarts.
+- **Export**: merge the whole document or a selection into one MP3/WAV file inside the Vault, optionally embedding `![[audio]]` at the top of the note.
+
+## Installation
+
+Install from the Obsidian community plugin browser (search "TTS Reader"), or via **BRAT**: add the beta plugin `gnuhpc/tts-reader`. Manual installation: download `main.js`, `manifest.json`, `styles.css` from the [latest release](https://github.com/gnuhpc/tts-reader/releases) into `.obsidian/plugins/tts-reader/` and enable it.
+
+## Network & Privacy
+
+- The plugin only speaks the content of the document you actively play. It does not enumerate the Vault, and writes only to its own cache folder and to the export folder you configure.
+- **Edge Neural TTS** sends the text of each segment to Microsoft's public Edge TTS endpoint for synthesis. No account needed.
+- **Readify AI gateway** sends segment text to Readify's official speech service (`speech.readifyai.com` / `speech.aicubes.cn`) using the public client credentials of Readify's official apps (no user account binding; overridable in settings with your own licensed credentials). Optional web login (for personal cloned voices) is performed in an embedded official login page; its tokens are stored only in the plugin's local `data.json`.
+- **OpenAI-compatible / DashScope** backends send segment text to the endpoint you configure, with the API key you provide. Keys are stored locally in `data.json` and never leave your machine except to that endpoint.
+- The plugin contains no telemetry, no ads, and no self-update code.
+
+## Development
+
+```bash
+npm ci
+npm run check   # typecheck + tests + production build
+```
+
+MIT licensed. Requires desktop Obsidian (Node APIs are used for caching and proxy-capable networking).
+
+---
+
+# 中文说明
+
+为 Obsidian 打造的多引擎 AI 朗读、实时高亮跟随与音频导出插件：深度清洗 Markdown 语法（绝不把语法读出声）、句/词双层高亮、可拖拽悬浮播放器、可插拔 TTS 引擎（Edge / Readify / OpenAI / 百炼 / 系统语音）、逐文档进度记忆、200MB 音频磁盘缓存与 MP3/WAV 无损导出。
 
 ## 核心能力
 

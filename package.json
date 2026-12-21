@@ -9,7 +9,8 @@
     "typecheck": "tsc -noEmit -skipLibCheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy:vault": "node scripts/deploy-vault.mjs"
+    "deploy:vault": "node scripts/deploy-vault.mjs",
+    "check": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "ws": "^8.18.0"
