@@ -491,6 +491,16 @@ export class ReadifySettingTab extends PluginSettingTab {
   }
 
   private async runEngineTest(providerId: TtsProviderId): Promise<void> {
+    const s = this.plugin.pluginSettings;
+    if (providerId === s.providerId) {
+      // Testing the active engine: speak a test sentence through the floating player
+      // so the user actually hears the output.
+      await this.plugin.controller.speakAdHocText(
+        t("settings.testEngine.name"),
+        t("provider.edgeTestText")
+      );
+      return;
+    }
     try {
       const res = await this.plugin.registry.get(providerId).testConnection();
       new Notice(res.message, 6000);

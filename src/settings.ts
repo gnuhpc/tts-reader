@@ -46,7 +46,7 @@ export const DEFAULT_SETTINGS: ReadifyPluginSettings = {
   readifyAccessToken: "",
   readifyRefreshToken: "",
   readifyDeviceId: "",
-  readifyRegion: "overseas",
+  readifyRegion: "domestic",
   readifySpeechTokenUrl: "https://speech.readifyai.com/sys-audio-gateway/token/get",
   readifySpeechWsUrl: "wss://speech.readifyai.com/wapi/v1/tts/zeroshot/user/tts",
   readifySpeechAppId: "",
