@@ -1,44 +1,7 @@
-import { execFile } from "child_process";
 import http from "http";
 import https from "https";
 import tls from "tls";
 import WebSocket from "ws";
-
-let cachedScutilProxy: { value: string; expiresAt: number } | null = null;
-
-export function parseScutilProxyOutput(output: string): string {
-  const getVal = (key: string): string => {
-    const m = output.match(new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, "m"));
-    return m ? m[1].trim() : "";
-  };
-
-  if (getVal("HTTPSEnable") === "1") {
-    const host = getVal("HTTPSProxy");
-    const port = getVal("HTTPSPort");
-    if (host && port) return `http://${host}:${port}`;
-  }
-  if (getVal("HTTPEnable") === "1") {
-    const host = getVal("HTTPProxy");
-    const port = getVal("HTTPPort");
-    if (host && port) return `http://${host}:${port}`;
-  }
-  return "";
-}
-
-async function detectMacOsSystemProxy(): Promise<string> {
-  if (process.platform !== "darwin") return "";
-  if (cachedScutilProxy && Date.now() < cachedScutilProxy.expiresAt) {
-    return cachedScutilProxy.value;
-  }
-  const value = await new Promise<string>((resolve) => {
-    execFile("scutil", ["--proxy"], { timeout: 1500 }, (err, stdout) => {
-      if (err || !stdout) return resolve("");
-      resolve(parseScutilProxyOutput(stdout));
-    });
-  });
-  cachedScutilProxy = { value, expiresAt: Date.now() + 60_000 };
-  return value;
-}
 
 export function parseProxyFromArgv(argv: string[]): string {
   for (let i = 0; i < argv.length; i++) {
@@ -86,7 +49,7 @@ export async function resolveProxyUrl(explicitProxyUrl?: string): Promise<string
   const argvProxy = await detectElectronArgvProxy();
   if (argvProxy) return argvProxy;
 
-  return detectMacOsSystemProxy();
+  return "";
 }
 
 function createHttpConnectTlsSocket(
@@ -148,7 +111,7 @@ function createHttpConnectTlsSocket(
 
 /**
  * Opens a `ws` WebSocket that respects explicit proxy settings, environment
- * `HTTPS_PROXY`/`HTTP_PROXY`, or macOS System Proxy (`scutil --proxy`) via
+ * `HTTPS_PROXY`/`HTTP_PROXY`, as the final auto-detection step via
  * standard HTTP CONNECT + full TLS verification.
  */
 export async function createProxiedWebSocket(

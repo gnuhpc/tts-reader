@@ -19,7 +19,7 @@ import {
   wrapPcmAsWav,
 } from "../src/tts/timingEstimator";
 import { AudioEngine } from "../src/player/AudioEngine";
-import { parseProxyFromArgv, parseScutilProxyOutput } from "../src/tts/wsProxy";
+import { parseProxyFromArgv } from "../src/tts/wsProxy";
 import { deriveVoiceButtonLabel } from "../src/ui/voiceLabel";
 import { setUiLang } from "../src/i18n";
 import {
@@ -229,21 +229,6 @@ describe("AudioEngine caching and prefetch", () => {
 });
 
 describe("wsProxy helpers", () => {
-  it("parses macOS scutil --proxy HTTPS and HTTP entries", () => {
-    const sample = `
-<dictionary> {
-  HTTPEnable : 1
-  HTTPPort : 10808
-  HTTPProxy : 127.0.0.1
-  HTTPSEnable : 1
-  HTTPSPort : 10808
-  HTTPSProxy : 127.0.0.1
-}
-`;
-    expect(parseScutilProxyOutput(sample)).toBe("http://127.0.0.1:10808");
-    expect(parseScutilProxyOutput("<dictionary> { HTTPEnable : 0 HTTPSEnable : 0 }")).toBe("");
-  });
-
   it("extracts --proxy-server from Electron/Obsidian launch argv", () => {
     expect(
       parseProxyFromArgv([

@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import {
   AudioDiskCache,
+  CacheStorage,
   formatCacheBytes,
   makeAudioCacheKey,
 } from "../src/player/AudioDiskCache";
@@ -15,6 +16,63 @@ function makeSegment(id: number, text: string): SpeechSegment {
   const start = id * 10;
   const end = start + text.length;
   return { id, text, cleanStart: start, cleanEnd: end, sourceStart: start, sourceEnd: end };
+}
+
+
+class NodeFsCacheStorage implements CacheStorage {
+  constructor(private root: string) {}
+
+  private resolve(path: string): string {
+    return path.startsWith(this.root) ? path : `${this.root}/${path}`;
+  }
+
+  async mkdir(path: string): Promise<void> {
+    await fsp.mkdir(this.resolve(path), { recursive: true });
+  }
+
+  async list(path: string): Promise<string[]> {
+    const names = await fsp.readdir(this.resolve(path));
+    return names.map((n) => `${path}/${n}`);
+  }
+
+  async stat(path: string): Promise<{ size: number; type: "file" | "folder" } | null> {
+    try {
+      const st = await fsp.stat(this.resolve(path));
+      return { size: st.size, type: st.isDirectory() ? "folder" : "file" };
+    } catch {
+      return null;
+    }
+  }
+
+  async read(path: string): Promise<string> {
+    return fsp.readFile(this.resolve(path), "utf-8");
+  }
+
+  async readBinary(path: string): Promise<ArrayBuffer> {
+    const buf = await fsp.readFile(this.resolve(path));
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  }
+
+  async write(path: string, data: string): Promise<void> {
+    await fsp.writeFile(this.resolve(path), data, "utf-8");
+  }
+
+  async writeBinary(path: string, data: ArrayBuffer): Promise<void> {
+    await fsp.writeFile(this.resolve(path), new Uint8Array(data));
+  }
+
+  async rmdir(path: string, recursive: boolean): Promise<void> {
+    await fsp.rm(this.resolve(path), { recursive, force: true });
+  }
+
+  async exists(path: string): Promise<boolean> {
+    try {
+      await fsp.access(this.resolve(path));
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
 
 async function makeTempCacheDir(): Promise<string> {
@@ -60,7 +118,7 @@ function makeWavChunk(bytes: number, timings = 1): SynthesizedChunk {
 describe("AudioDiskCache", () => {
   it("roundtrips a chunk (audio bytes, mime, timings, duration) via put/get", async () => {
     const dir = await makeTempCacheDir();
-    const cache = new AudioDiskCache({ cacheDir: dir });
+    const cache = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache" });
     const chunk = makeWavChunk(32000, 3);
     const key = makeAudioCacheKey("edge", "zh-CN-XiaoxiaoNeural", "你好世界");
 
@@ -84,13 +142,13 @@ describe("AudioDiskCache", () => {
   it("survives a fresh instance (index reload) and returns null for misses", async () => {
     const dir = await makeTempCacheDir();
     const key = makeAudioCacheKey("readify", "prompt_abc", "第二段");
-    const cache1 = new AudioDiskCache({ cacheDir: dir });
+    const cache1 = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache" });
     cache1.put(key, makeWavChunk(16000, 2));
     await new Promise((r) => setTimeout(r, 50));
     cache1.dispose();
     await new Promise((r) => setTimeout(r, 50)); // let dispose persist the index
 
-    const cache2 = new AudioDiskCache({ cacheDir: dir });
+    const cache2 = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache" });
     const hit = await cache2.get(key);
     expect(hit).not.toBeNull();
     expect(hit!.audioData.byteLength).toBe(44 + 16000);
@@ -101,7 +159,7 @@ describe("AudioDiskCache", () => {
 
   it("evicts least-recently-used entries when the size cap is exceeded", async () => {
     const dir = await makeTempCacheDir();
-    const cache = new AudioDiskCache({ cacheDir: dir, maxBytes: 50 * 1024 });
+    const cache = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache", maxBytes: 50 * 1024 });
     const chunk = makeWavChunk(20 * 1024, 0);
 
     cache.put("k1", chunk);
@@ -123,7 +181,7 @@ describe("AudioDiskCache", () => {
 
   it("clear() removes all entries and freed bytes are reported via stats", async () => {
     const dir = await makeTempCacheDir();
-    const cache = new AudioDiskCache({ cacheDir: dir });
+    const cache = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache" });
     cache.put("a", makeWavChunk(32000, 0));
     cache.put("b", makeWavChunk(32000, 0));
     await new Promise((r) => setTimeout(r, 50));
@@ -139,7 +197,7 @@ describe("AudioDiskCache", () => {
 
   it("disabled cache is a no-op for put and get", async () => {
     const dir = await makeTempCacheDir();
-    const cache = new AudioDiskCache({ cacheDir: dir, enabled: false });
+    const cache = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache", enabled: false });
     cache.put("x", makeWavChunk(32000, 0));
     await new Promise((r) => setTimeout(r, 30));
     expect(await cache.get("x")).toBeNull();
@@ -157,7 +215,7 @@ describe("AudioDiskCache", () => {
 describe("AudioEngine disk cache integration", () => {
   it("persists synthesized audio to disk and reuses it in a fresh engine instance", async () => {
     const dir = await makeTempCacheDir();
-    const cache = new AudioDiskCache({ cacheDir: dir });
+    const cache = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache" });
     let synthCalls = 0;
     const provider: TtsProvider = {
       id: "edge",
@@ -190,7 +248,7 @@ describe("AudioEngine disk cache integration", () => {
 describe("exportSegmentsToAudio cache reuse", () => {
   it("only synthesizes cache misses and feeds new segments back into the cache", async () => {
     const dir = await makeTempCacheDir();
-    const cache = new AudioDiskCache({ cacheDir: dir });
+    const cache = new AudioDiskCache({ storage: new NodeFsCacheStorage(dir), cacheDir: "cache" });
     const voiceId = "zh-CN-XiaoxiaoNeural";
     const provider: TtsProvider = {
       id: "edge",

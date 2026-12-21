@@ -2,7 +2,7 @@
 
 A multi-engine **text-to-speech** reader for Obsidian. It reads Markdown notes and PDFs aloud with real-time sentence/word highlighting, a draggable floating player, lossless speed control, per-document resume, a 200 MB synthesized-audio disk cache, and MP3/WAV export. Markdown syntax is deeply cleaned before speaking, so frontmatter, tags, wiki-links, code blocks and callout markers are never read out loud.
 
-> 🎉 Available in the [Obsidian Community Plugin Directory](https://obsidian.md/plugins) — install it directly from Obsidian's built-in community plugin browser (search "TTS Reader").
+> 🎉 Available in the Obsidian Community Plugin Directory — [community.obsidian.md/plugins/tts-reader](https://community.obsidian.md/plugins/tts-reader) — install it directly from Obsidian's built-in community plugin browser (search "TTS Reader").
 
 [中文说明在下方](#中文说明)
 
@@ -43,7 +43,7 @@ Download `main.js`, `manifest.json`, `styles.css` from the [latest release](http
 - **Edge Neural TTS** sends the text of each segment to Microsoft's public Edge TTS endpoint for synthesis. No account needed.
 - **Readify AI gateway** sends segment text to Readify's official speech service (`speech.readifyai.com` / `speech.aicubes.cn`) using the public client credentials of Readify's official apps (no user account binding; overridable in settings with your own licensed credentials). Optional web login (for personal cloned voices) is performed in an embedded official login page; its tokens are stored only in the plugin's local `data.json`.
 - **OpenAI-compatible / DashScope** backends send segment text to the endpoint you configure, with the API key you provide. Keys are stored locally in `data.json` and never leave your machine except to that endpoint.
-- The plugin contains no telemetry, no ads, and no self-update code. On macOS it may read the system proxy setting via the read-only `scutil --proxy` command so synthesis traffic can follow your proxy configuration.
+- The plugin contains no telemetry, no ads, and no self-update code. All cache files stay inside the vault's plugin-data folder, accessed through Obsidian's own storage APIs.
 
 ## Development
 
@@ -58,7 +58,7 @@ MIT licensed. Requires desktop Obsidian 1.13.0+ (Node APIs are used for caching 
 
 # 中文说明
 
-为 Obsidian 打造的多引擎 AI 朗读、实时高亮跟随与音频导出插件（界面中英双语，默认跟随 Obsidian 语言）：深度清洗 Markdown 语法（绝不把语法读出声）、句/词双层高亮、可拖拽悬浮播放器、可插拔 TTS 引擎（Edge / Readify / OpenAI / 百炼 / 系统语音）、逐文档进度记忆、200MB 音频磁盘缓存与 MP3/WAV 无损导出。已上架 [Obsidian 官方社区插件目录](https://obsidian.md/plugins)，在 Obsidian「设置 → 第三方插件 → 浏览」中搜索 **TTS Reader** 即可安装。
+为 Obsidian 打造的多引擎 AI 朗读、实时高亮跟随与音频导出插件（界面中英双语，默认跟随 Obsidian 语言）：深度清洗 Markdown 语法（绝不把语法读出声）、句/词双层高亮、可拖拽悬浮播放器、可插拔 TTS 引擎（Edge / Readify / OpenAI / 百炼 / 系统语音）、逐文档进度记忆、200MB 音频磁盘缓存与 MP3/WAV 无损导出。已上架 Obsidian 官方社区插件目录（[community.obsidian.md/plugins/tts-reader](https://community.obsidian.md/plugins/tts-reader)），在 Obsidian「设置 → 第三方插件 → 浏览」中搜索 **TTS Reader** 即可安装。
 
 ## 核心能力
 
@@ -99,7 +99,7 @@ Obsidian「设置 → 第三方插件 → 浏览」→ 搜索 **TTS Reader** →
 - **Edge Neural TTS** 将分段文本发送至微软公共 Edge TTS 端点合成，无需账号；
 - **Readify AI 网关** 将分段文本发送至 Readify 官方语音服务（使用官方客户端公共凭证，不绑定用户；可在设置中替换为你持有的授权凭证）；可选网页登录仅用于同步个人克隆音色，令牌只存本地 `data.json`；
 - **OpenAI 兼容 / 百炼** 引擎将文本发送至你配置的端点，API Key 只保存在本地；
-- 无遥测、无广告、无自更新代码；macOS 上可能通过只读的 `scutil --proxy` 检测系统代理以让合成流量走代理。
+- 无遥测、无广告、无自更新代码；缓存文件全部保存在 Vault 插件数据目录内，通过 Obsidian 官方存储 API 访问。
 
 ## TTS 引擎说明
 

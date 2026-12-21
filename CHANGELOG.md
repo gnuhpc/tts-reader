@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0
+
+- Removed all direct Node `fs` and `child_process` usage (community review
+  behavior warnings): the audio disk cache now runs on Obsidian's
+  DataAdapter inside the vault's plugin-data folder (per-entry folders,
+  LRU eviction via recursive rmdir, index self-healing), and the login
+  modal's same-window patch is injected via `executeJavaScript` instead of
+  a temp preload file. macOS system-proxy detection via `scutil` was
+  dropped; configure an explicit proxy or HTTPS_PROXY when needed.
+- README links the official community listing page.
+
 ## 1.7.0
 
 - Settings migrated to the declarative `getSettingDefinitions()` API

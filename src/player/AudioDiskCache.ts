@@ -1,6 +1,4 @@
 import crypto from "crypto";
-import fsp from "fs/promises";
-import path from "path";
 import { SynthesizedChunk, WordTiming } from "../types";
 
 /** Bump to invalidate every on-disk entry after a format/protocol change. */
@@ -14,6 +12,23 @@ export const DEFAULT_AUDIO_CACHE_MAX_BYTES = 200 * 1024 * 1024;
  */
 export function makeAudioCacheKey(providerId: string, voiceId: string, text: string): string {
   return `${providerId}::${voiceId}::${text}`;
+}
+
+/**
+ * Storage backend abstraction so the cache can run on Obsidian's
+ * DataAdapter (vault-scoped, sandbox-friendly) in production and on plain
+ * Node fs in tests.
+ */
+export interface CacheStorage {
+  mkdir(path: string): Promise<void>;
+  list(path: string): Promise<string[]>;
+  stat(path: string): Promise<{ size: number; type: "file" | "folder" } | null>;
+  read(path: string): Promise<string>;
+  readBinary(path: string): Promise<ArrayBuffer>;
+  write(path: string, data: string): Promise<void>;
+  writeBinary(path: string, data: ArrayBuffer): Promise<void>;
+  rmdir(path: string, recursive: boolean): Promise<void>;
+  exists(path: string): Promise<boolean>;
 }
 
 interface DiskCacheEntry {
@@ -32,6 +47,7 @@ interface DiskIndexFile {
 }
 
 export interface AudioDiskCacheOptions {
+  storage: CacheStorage;
   cacheDir: string;
   maxBytes?: number;
   enabled?: boolean;
@@ -44,14 +60,20 @@ export interface AudioDiskCacheStats {
 }
 
 const PERSIST_DEBOUNCE_MS = 3000;
+const AUDIO_FILE = "audio.bin";
+const META_FILE = "meta.json";
+const INDEX_FILE = "index.json";
 
 /**
- * Persistent LRU disk cache for synthesized TTS audio. Audio bytes live in
- * `<sha256>.bin` files; timings and metadata live in a single `index.json`.
- * Reads never throw (cache failures degrade to cache misses), and writes are
- * fire-and-forget so playback latency is unaffected.
+ * Persistent LRU cache for synthesized TTS audio. Each entry lives in its own
+ * `<sha256>/` subfolder (audio.bin + meta.json) so eviction is a plain
+ * recursive folder removal through the storage backend; the index.json
+ * carries access times for LRU ordering and self-heals from the per-entry
+ * metas when missing. Reads never throw (failures degrade to cache misses)
+ * and writes are fire-and-forget so playback latency is unaffected.
  */
 export class AudioDiskCache {
+  private storage: CacheStorage;
   private cacheDir: string;
   private entries = new Map<string, DiskCacheEntry>();
   private totalBytes = 0;
@@ -63,6 +85,7 @@ export class AudioDiskCache {
   private disposed = false;
 
   constructor(opts: AudioDiskCacheOptions) {
+    this.storage = opts.storage;
     this.cacheDir = opts.cacheDir;
     this.enabled = opts.enabled !== false;
     this.maxBytes =
@@ -87,12 +110,20 @@ export class AudioDiskCache {
       .digest("hex");
   }
 
-  private indexFile(): string {
-    return path.join(this.cacheDir, "index.json");
+  private entryDir(hash: string): string {
+    return `${this.cacheDir}/${hash}`;
   }
 
-  private binFile(hash: string): string {
-    return path.join(this.cacheDir, `${hash}.bin`);
+  private audioPath(hash: string): string {
+    return `${this.entryDir(hash)}/${AUDIO_FILE}`;
+  }
+
+  private metaPath(hash: string): string {
+    return `${this.entryDir(hash)}/${META_FILE}`;
+  }
+
+  private indexFile(): string {
+    return `${this.cacheDir}/${INDEX_FILE}`;
   }
 
   private ensureInit(): Promise<void> {
@@ -106,47 +137,51 @@ export class AudioDiskCache {
   }
 
   private async init(): Promise<void> {
-    await fsp.mkdir(this.cacheDir, { recursive: true });
+    await this.storage.mkdir(this.cacheDir);
+    let loadedFromIndex = false;
     try {
-      const raw = await fsp.readFile(this.indexFile(), "utf-8");
+      const raw = await this.storage.read(this.indexFile());
       const parsed = JSON.parse(raw) as DiskIndexFile;
       if (parsed && parsed.version === CACHE_FORMAT_VERSION && parsed.entries) {
         for (const [hash, meta] of Object.entries(parsed.entries)) {
-          try {
-            const stat = await fsp.stat(this.binFile(hash));
-            const bytes = stat.isFile() ? stat.size : 0;
-            if (bytes > 0) {
-              this.entries.set(hash, { ...meta, bytes });
-              this.totalBytes += bytes;
-            }
-          } catch {
-            // bin missing → drop the stale index entry
+          const stat = await this.storage.stat(this.audioPath(hash));
+          const bytes = stat && stat.type === "file" ? stat.size : 0;
+          if (bytes > 0) {
+            this.entries.set(hash, { ...meta, bytes });
+            this.totalBytes += bytes;
           }
         }
-        return;
+        loadedFromIndex = this.entries.size > 0 || Object.keys(parsed.entries).length === 0;
       }
     } catch {
       // no index yet (or unreadable) → rebuild below
     }
-    await this.rebuildFromOrphans();
+    if (loadedFromIndex) return;
+    await this.rebuildFromEntryFolders();
   }
 
-  private async rebuildFromOrphans(): Promise<void> {
-    let names: string[] = [];
+  private async rebuildFromEntryFolders(): Promise<void> {
+    let children: string[] = [];
     try {
-      names = await fsp.readdir(this.cacheDir);
+      children = await this.storage.list(this.cacheDir);
     } catch {
       return;
     }
-    for (const name of names) {
-      if (name.endsWith(".bin") || name === "index.json") {
-        try {
-          await fsp.unlink(path.join(this.cacheDir, name));
-        } catch {
-          // ignore
-        }
+    for (const child of children) {
+      const name = child.split("/").pop() ?? "";
+      if (!/^[0-9a-f]{64}$/.test(name)) continue;
+      try {
+        const stat = await this.storage.stat(`${child}/${AUDIO_FILE}`);
+        if (!stat || stat.type !== "file" || stat.size === 0) continue;
+        const rawMeta = await this.storage.read(`${child}/${META_FILE}`);
+        const meta = JSON.parse(rawMeta) as DiskCacheEntry;
+        this.entries.set(name, { ...meta, bytes: stat.size });
+        this.totalBytes += stat.size;
+      } catch {
+        // malformed entry folder → skip it
       }
     }
+    this.schedulePersist();
   }
 
   async get(key: string): Promise<SynthesizedChunk | null> {
@@ -156,19 +191,15 @@ export class AudioDiskCache {
       const hash = this.hash(key);
       const meta = this.entries.get(hash);
       if (!meta) return null;
-      const buf = await fsp.readFile(this.binFile(hash));
+      const buf = await this.storage.readBinary(this.audioPath(hash));
       if (buf.byteLength === 0) {
         this.dropEntry(hash);
         return null;
       }
       meta.lastAccess = Date.now();
       this.schedulePersist();
-      const audioData = buf.buffer.slice(
-        buf.byteOffset,
-        buf.byteOffset + buf.byteLength
-      );
       return {
-        audioData,
+        audioData: buf,
         mimeType: meta.mimeType,
         timings: meta.timings ?? [],
         durationMs: meta.durationMs,
@@ -192,23 +223,25 @@ export class AudioDiskCache {
     if (this.entries.has(hash) || this.writing.has(hash)) return;
     this.writing.add(hash);
     try {
-      const bytes = new Uint8Array(chunk.audioData);
-      await fsp.writeFile(this.binFile(hash), bytes);
-      this.entries.set(hash, {
+      await this.storage.mkdir(this.entryDir(hash));
+      await this.storage.writeBinary(this.audioPath(hash), chunk.audioData);
+      const meta: DiskCacheEntry = {
         key,
         mimeType: chunk.mimeType || "audio/mpeg",
         durationMs: chunk.durationMs,
         timings: chunk.timings ?? [],
-        bytes: bytes.byteLength,
+        bytes: chunk.audioData.byteLength,
         createdAt: Date.now(),
         lastAccess: Date.now(),
-      });
-      this.totalBytes += bytes.byteLength;
+      };
+      await this.storage.write(this.metaPath(hash), JSON.stringify(meta));
+      this.entries.set(hash, meta);
+      this.totalBytes += meta.bytes;
       await this.evictIfNeeded();
       this.schedulePersist();
     } catch {
       try {
-        await fsp.unlink(this.binFile(hash));
+        await this.storage.rmdir(this.entryDir(hash), true);
       } catch {
         // ignore
       }
@@ -222,7 +255,8 @@ export class AudioDiskCache {
     if (!meta) return;
     this.entries.delete(hash);
     this.totalBytes -= meta.bytes;
-    void fsp.unlink(this.binFile(hash)).catch(() => {});
+    void this.storage.rmdir(this.entryDir(hash), true).catch(() => {});
+    this.schedulePersist();
   }
 
   private async evictIfNeeded(): Promise<void> {
@@ -248,9 +282,7 @@ export class AudioDiskCache {
         version: CACHE_FORMAT_VERSION,
         entries: Object.fromEntries(this.entries),
       };
-      const tmp = `${this.indexFile()}.tmp`;
-      await fsp.writeFile(tmp, JSON.stringify(payload));
-      await fsp.rename(tmp, this.indexFile());
+      await this.storage.write(this.indexFile(), JSON.stringify(payload));
     } catch {
       // persisting the index is best-effort; a lost index self-heals via rebuild
     }
@@ -268,7 +300,8 @@ export class AudioDiskCache {
     this.entries.clear();
     this.totalBytes = 0;
     try {
-      await fsp.unlink(this.indexFile());
+      await this.storage.rmdir(this.cacheDir, true);
+      await this.storage.mkdir(this.cacheDir);
     } catch {
       // ignore
     }

@@ -1,8 +1,5 @@
-import fs from "fs";
 import { strField } from "../util/strField";
 import { t } from "../i18n";
-import os from "os";
-import path from "path";
 import { App, Notice } from "obsidian";
 import {
   RawReadifyWebAppEvent,
@@ -142,57 +139,6 @@ export function extractAuthFromStorageSnapshot(
 }
 
 /**
- * Writes a tiny temporary preload script that runs BEFORE any page JS executes,
- * forcing `window.open(...)` and `<a target="_blank">` to navigate in the SAME
- * window so Obsidian's external-browser handler NEVER kicks WeChat QR out to Chrome.
- */
-function ensureSameWindowPreloadFile(): string | undefined {
-  try {
-    const preloadPath = path.join(os.tmpdir(), "obsidian-readify-auth-preload.cjs");
-    const code = `
-const { webFrame } = require("electron");
-const mainWorldPatch = \`
-(function() {
-  if (window.__readifySameWindowPatched) return;
-  window.__readifySameWindowPatched = true;
-  window.open = function(url) {
-    if (url) {
-      try {
-        var abs = new URL(String(url), window.location.href).href;
-        if (/^https?:/i.test(abs)) {
-          window.location.href = abs;
-        }
-      } catch (e) {}
-    }
-    return window;
-  };
-  document.addEventListener("click", function(ev) {
-    var a = ev.target && ev.target.closest ? ev.target.closest("a[target='_blank']") : null;
-    if (a && a.href && /^https?:/i.test(a.href)) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      window.location.href = a.href;
-    }
-  }, true);
-  window.addEventListener("readin-web-app-message", function(e) {
-    try {
-      console.log(${JSON.stringify(BRIDGE_PREFIX)} + JSON.stringify(e.detail || {}));
-    } catch (err) {}
-  });
-})();
-\`;
-try {
-  webFrame.executeJavaScript(mainWorldPatch);
-} catch (e) {}
-`;
-    fs.writeFileSync(preloadPath, code, "utf8");
-    return preloadPath;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Single-window Readify login modal (no popups, never escapes to external Chrome).
  * Supports both direct WeChat QR login (`mode: "wechat"`) and standard email/phone/WeChat
  * login (`mode: "default"`). Once WeChat callback finishes and redirects to `/library`,
@@ -234,7 +180,6 @@ export class ReadifyLoginModal {
     }
 
     const BrowserWindowCtor = remote.BrowserWindow;
-    const preloadPath = ensureSameWindowPreloadFile();
 
     // Do NOT attach `parent: remote.getCurrentWindow()` — on macOS, closing a
     // parent-bound child window triggers focus cycling that dismisses Obsidian's Settings modal.
@@ -247,7 +192,6 @@ export class ReadifyLoginModal {
         nodeIntegration: false,
         contextIsolation: true,
         partition: AUTH_PARTITION,
-        ...(preloadPath ? { preload: preloadPath } : {}),
       },
     });
 
@@ -315,6 +259,26 @@ export class ReadifyLoginModal {
 
       const script = `
         (function() {
+          if (!window.__readifySameWindowPatched) {
+            window.__readifySameWindowPatched = true;
+            window.open = function(url) {
+              if (url) {
+                try {
+                  var abs = new URL(String(url), window.location.href).href;
+                  if (/^https?:/i.test(abs)) window.location.href = abs;
+                } catch (e) {}
+              }
+              return window;
+            };
+            document.addEventListener("click", function(ev) {
+              var a = ev.target && ev.target.closest ? ev.target.closest("a[target='_blank']") : null;
+              if (a && a.href && /^https?:/i.test(a.href)) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                window.location.href = a.href;
+              }
+            }, true);
+          }
           if (!window.__readifyObsidianBridgeInstalled) {
             window.__readifyObsidianBridgeInstalled = true;
             window.addEventListener("readin-web-app-message", function(e) {

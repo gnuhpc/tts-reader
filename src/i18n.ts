@@ -185,7 +185,7 @@ const zh = {
   "settings.edgeVoice.desc": "内置精选自然中英文音色；播放器内也可随时浏览全部在线音色",
   "settings.edgeProxy.name": "Edge HTTP 代理（可选）",
   "settings.edgeProxy.desc":
-    "Obsidian GUI 默认不继承终端代理变量；若遇到证书/307 报错，填入本地 HTTP 代理（如 http://127.0.0.1:10808）；留空时自动检测环境变量与系统代理",
+    "Obsidian GUI 默认不继承终端代理变量；若遇到证书/307 报错，填入本地 HTTP 代理（如 http://127.0.0.1:10808）；留空时自动检测环境变量与启动参数代理",
   // settings: readify
   "settings.readifyIntro.name": "工作方式",
   "settings.readifyIntro.desc":
@@ -426,7 +426,7 @@ const en: Record<TStringKey, string> = {
     "Curated natural Chinese/English voices; the full online catalog is available in the player",
   "settings.edgeProxy.name": "Edge HTTP proxy (optional)",
   "settings.edgeProxy.desc":
-    "Obsidian GUI does not inherit terminal proxy variables. If you hit certificate/307 errors, enter a local HTTP proxy such as http://127.0.0.1:10808; empty auto-detects environment and system proxies",
+    "Obsidian GUI does not inherit terminal proxy variables. If you hit certificate/307 errors, enter a local HTTP proxy such as http://127.0.0.1:10808; empty auto-detects environment-variable and launch-argument proxies",
   "settings.readifyIntro.name": "How it works",
   "settings.readifyIntro.desc":
     "Connects directly to Readify's official streaming speech gateway: HMAC-SHA1 signed short-lived speech-auth-v2 tokens plus domestic/overseas dual-route WebSocket synthesis. No login is needed for the 300+ official voices with word-level highlighting; logging in only syncs your personal cloned voices.",

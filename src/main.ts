@@ -1,11 +1,11 @@
 import { FileView, MarkdownView, Notice, Plugin, WorkspaceLeaf, getLanguage, normalizePath } from "obsidian";
-import path from "path";
 import { ReadifyPluginSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./settings";
 import { ProviderRegistry } from "./tts/ProviderRegistry";
 import { PlaybackController } from "./player/PlaybackController";
 import { exportSegmentsToAudio, sanitizeAudioFileName, SegmentAudioCache } from "./player/AudioExporter";
 import { AudioDiskCache, makeAudioCacheKey } from "./player/AudioDiskCache";
+import { VaultCacheStorage } from "./player/VaultCacheStorage";
 import { DocumentAdapter } from "./adapters/DocumentAdapter";
 import { EditorAdapter, readifyHighlightField } from "./adapters/EditorAdapter";
 import { ReadingViewAdapter } from "./adapters/ReadingViewAdapter";
@@ -48,17 +48,14 @@ export default class ReadifyTtsPlugin extends Plugin {
       }
     );
 
-    const vaultBasePath =
-      (this.app.vault.adapter as unknown as { getBasePath?: () => string }).getBasePath?.() ??
-      "";
+    const cacheDir = normalizePath(
+      `${this.app.vault.configDir}/plugins/${this.manifest.id}/cache`
+    );
     this.audioDiskCache = new AudioDiskCache({
-      cacheDir: path.join(
-        vaultBasePath,
-        this.manifest.dir ?? path.join(this.app.vault.configDir, "plugins", this.manifest.id),
-        "cache"
-      ),
+      storage: new VaultCacheStorage(this.app.vault.adapter),
+      cacheDir,
       maxBytes: Math.max(1, this.pluginSettings.audioCacheMaxMb) * 1024 * 1024,
-      enabled: this.pluginSettings.audioCacheEnabled && vaultBasePath !== "",
+      enabled: this.pluginSettings.audioCacheEnabled,
     });
 
     this.controller = new PlaybackController(
