@@ -140,6 +140,8 @@ export interface ReadifyPluginSettings {
   // Audio Export
   exportFolder: string;
   embedExportedAudioInNote: boolean;
+  audioCacheEnabled: boolean;
+  audioCacheMaxMb: number;
 
   // Cleaning & segmentation
   cleanOptions: CleanOptions;

@@ -1,4 +1,4 @@
-import { SpeechSegment, SynthesizeOptions, TtsProvider } from "../types";
+import { SpeechSegment, SynthesizedChunk, SynthesizeOptions, TtsProvider } from "../types";
 import { stripWavHeaderIfPresent, wrapPcmAsWav } from "../tts/timingEstimator";
 
 export interface ExportProgress {
@@ -11,6 +11,15 @@ export interface ExportAudioResult {
   extension: "mp3" | "wav";
   mimeType: string;
   segmentCount: number;
+}
+
+/**
+ * Per-segment audio cache consulted before synthesizing during export, so
+ * segments already generated while reading are reused directly.
+ */
+export interface SegmentAudioCache {
+  get(text: string): Promise<SynthesizedChunk | null>;
+  put(text: string, chunk: SynthesizedChunk): void;
 }
 
 /**
@@ -154,8 +163,9 @@ export function sanitizeAudioFileName(rawTitle: string): string {
 }
 
 /**
- * Synthesizes all segments via the active TTS provider (with bounded concurrency)
- * and merges them into one downloadable/Vault-saveable MP3 or WAV audio file.
+ * Synthesizes (or reuses cached) audio for all segments with bounded
+ * concurrency and merges them into one downloadable/Vault-saveable MP3 or
+ * WAV audio file.
  */
 export async function exportSegmentsToAudio(
   provider: TtsProvider,
@@ -163,7 +173,8 @@ export async function exportSegmentsToAudio(
   options: SynthesizeOptions,
   onProgress?: (p: ExportProgress) => void,
   signal?: AbortSignal,
-  concurrency = 2
+  concurrency = 2,
+  cache?: SegmentAudioCache
 ): Promise<ExportAudioResult> {
   if (provider.id === "webspeech") {
     throw new Error(
@@ -188,7 +199,14 @@ export async function exportSegmentsToAudio(
       }
       const idx = nextIdx++;
       const seg = segments[idx];
-      const chunk = await provider.synthesize(seg.text, options, signal);
+      let chunk: SynthesizedChunk | null = null;
+      if (cache) {
+        chunk = await cache.get(seg.text).catch(() => null);
+      }
+      if (!chunk) {
+        chunk = await provider.synthesize(seg.text, options, signal);
+        cache?.put(seg.text, chunk);
+      }
       results[idx] = { audioData: chunk.audioData, mimeType: chunk.mimeType };
       completed++;
       onProgress?.({ completed, total: segments.length });

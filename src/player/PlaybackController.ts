@@ -8,6 +8,7 @@ import {
 import { DocumentAdapter } from "../adapters/DocumentAdapter";
 import { ProviderRegistry } from "../tts/ProviderRegistry";
 import { AudioEngine } from "./AudioEngine";
+import { AudioDiskCache } from "./AudioDiskCache";
 import { buildSegmentsFromPlainText } from "../text/segmenter";
 import {
   computeGlobalElapsedSec,
@@ -19,7 +20,7 @@ export type SnapshotListener = (snapshot: PlaybackSnapshot) => void;
 
 export class PlaybackController {
   private registry: ProviderRegistry;
-  private audioEngine = new AudioEngine();
+  private audioEngine: AudioEngine;
   private getSettings: () => ReadifyPluginSettings;
   private saveSettings: () => Promise<void>;
 
@@ -40,11 +41,13 @@ export class PlaybackController {
   constructor(
     registry: ProviderRegistry,
     getSettings: () => ReadifyPluginSettings,
-    saveSettings: () => Promise<void>
+    saveSettings: () => Promise<void>,
+    diskCache?: AudioDiskCache | null
   ) {
     this.registry = registry;
     this.getSettings = getSettings;
     this.saveSettings = saveSettings;
+    this.audioEngine = new AudioEngine(diskCache);
     this.audioEngine.setPlaybackRate(getSettings().playbackRate);
   }
 

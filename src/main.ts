@@ -1,9 +1,11 @@
 import { FileView, MarkdownView, Notice, Plugin, WorkspaceLeaf, normalizePath } from "obsidian";
+import path from "path";
 import { ReadifyPluginSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./settings";
 import { ProviderRegistry } from "./tts/ProviderRegistry";
 import { PlaybackController } from "./player/PlaybackController";
-import { exportSegmentsToAudio, sanitizeAudioFileName } from "./player/AudioExporter";
+import { exportSegmentsToAudio, sanitizeAudioFileName, SegmentAudioCache } from "./player/AudioExporter";
+import { AudioDiskCache, formatCacheBytes, makeAudioCacheKey } from "./player/AudioDiskCache";
 import { DocumentAdapter } from "./adapters/DocumentAdapter";
 import { EditorAdapter, readifyHighlightField } from "./adapters/EditorAdapter";
 import { ReadingViewAdapter } from "./adapters/ReadingViewAdapter";
@@ -17,6 +19,7 @@ export default class ReadifyTtsPlugin extends Plugin {
   pluginSettings: ReadifyPluginSettings = { ...DEFAULT_SETTINGS };
   registry!: ProviderRegistry;
   controller!: PlaybackController;
+  private audioDiskCache!: AudioDiskCache;
   private floatingPlayer!: FloatingPlayer;
   private lastReadableLeaf: WorkspaceLeaf | null = null;
   private activeExportAbort: AbortController | null = null;
@@ -38,10 +41,24 @@ export default class ReadifyTtsPlugin extends Plugin {
       }
     );
 
+    const vaultBasePath =
+      (this.app.vault.adapter as unknown as { getBasePath?: () => string }).getBasePath?.() ??
+      "";
+    this.audioDiskCache = new AudioDiskCache({
+      cacheDir: path.join(
+        vaultBasePath,
+        this.manifest.dir ?? path.join(".obsidian", "plugins", this.manifest.id),
+        "cache"
+      ),
+      maxBytes: Math.max(1, this.pluginSettings.audioCacheMaxMb) * 1024 * 1024,
+      enabled: this.pluginSettings.audioCacheEnabled && vaultBasePath !== "",
+    });
+
     this.controller = new PlaybackController(
       this.registry,
       () => this.pluginSettings,
-      () => this.saveSettings()
+      () => this.saveSettings(),
+      this.audioDiskCache
     );
 
     this.floatingPlayer = new FloatingPlayer(
@@ -229,6 +246,24 @@ export default class ReadifyTtsPlugin extends Plugin {
     this.activeExportAbort?.abort();
     this.controller?.dispose();
     this.floatingPlayer?.dispose();
+    this.audioDiskCache?.dispose();
+  }
+
+  setAudioCacheEnabled(enabled: boolean): void {
+    this.audioDiskCache?.setEnabled(enabled);
+  }
+
+  setAudioCacheMaxMb(maxMb: number): void {
+    this.audioDiskCache?.setMaxBytes(Math.max(1, maxMb) * 1024 * 1024);
+  }
+
+  async getAudioCacheStats(): Promise<{ entries: number; totalBytes: number; maxBytes: number }> {
+    if (!this.audioDiskCache) return { entries: 0, totalBytes: 0, maxBytes: 0 };
+    return this.audioDiskCache.getStats();
+  }
+
+  async clearAudioCache(): Promise<void> {
+    await this.audioDiskCache?.clear();
   }
 
   private isReadableLeaf(leaf: WorkspaceLeaf): boolean {
@@ -336,6 +371,13 @@ export default class ReadifyTtsPlugin extends Plugin {
     this.activeExportAbort = abortController;
     this.floatingPlayer.setExportState(true, 0, extracted.segments.length);
 
+    const exportCache: SegmentAudioCache = {
+      get: (text) =>
+        this.audioDiskCache.get(makeAudioCacheKey(provider.id, voiceId, text)),
+      put: (text, chunk) =>
+        this.audioDiskCache.put(makeAudioCacheKey(provider.id, voiceId, text), chunk),
+    };
+
     const progressNotice = new Notice(
       `正在导出音频（0 / ${extracted.segments.length} 句）...`,
       0
@@ -351,7 +393,8 @@ export default class ReadifyTtsPlugin extends Plugin {
           progressNotice.setMessage(`正在导出音频（${completed} / ${total} 句）...`);
         },
         abortController.signal,
-        2
+        2,
+        this.pluginSettings.audioCacheEnabled ? exportCache : undefined
       );
 
       const folder = normalizePath(this.pluginSettings.exportFolder.trim() || "Readify Audio");

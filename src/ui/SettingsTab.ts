@@ -4,6 +4,7 @@ import { CURATED_EDGE_VOICES } from "../tts/EdgeTtsProvider";
 import { OPENAI_TTS_VOICES } from "../tts/OpenAiTtsProvider";
 import { DASHSCOPE_TTS_VOICES } from "../tts/DashScopeTtsProvider";
 import { READIFY_REGION_ENDPOINTS } from "../tts/ReadifyProvider";
+import { formatCacheBytes } from "../player/AudioDiskCache";
 import { ReadifyLoginModal } from "./ReadifyLoginModal";
 import type ReadifyTtsPlugin from "../main";
 
@@ -470,6 +471,69 @@ export class ReadifySettingTab extends PluginSettingTab {
         t.setValue(s.embedExportedAudioInNote).onChange(async (v) => {
           s.embedExportedAudioInNote = v;
           await this.plugin.saveSettings();
+        })
+      );
+
+    // === 8. Audio disk cache ===
+    containerEl.createEl("h3", { text: "8. 音频磁盘缓存" });
+
+    const cacheStatsEl = containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: "正在读取缓存占用...",
+    });
+    void this.plugin
+      .getAudioCacheStats()
+      .then((stats) => {
+        cacheStatsEl.textContent = `已缓存 ${stats.entries} 个片段，共 ${formatCacheBytes(
+          stats.totalBytes
+        )} / ${formatCacheBytes(stats.maxBytes)}（按最近使用自动淘汰）`;
+      })
+      .catch(() => {
+        cacheStatsEl.textContent = "缓存尚未启用";
+      });
+
+    new Setting(containerEl)
+      .setName("启用音频缓存")
+      .setDesc("朗读时自动缓存已合成音频；导出时直接复用已生成片段，不再重复合成")
+      .addToggle((t) =>
+        t.setValue(s.audioCacheEnabled).onChange(async (v) => {
+          s.audioCacheEnabled = v;
+          this.plugin.setAudioCacheEnabled(v);
+          await this.plugin.saveSettings();
+          this.display();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("缓存空间上限（MB）")
+      .setDesc("默认 200 MB；超出后按「最近最少使用」自动清理旧片段")
+      .addText((t) => {
+        t.inputEl.type = "number";
+        t.setPlaceholder("200")
+          .setValue(String(s.audioCacheMaxMb))
+          .onChange(async (v) => {
+            const mb = Math.max(1, Math.min(20480, parseInt(v, 10) || 200));
+            s.audioCacheMaxMb = mb;
+            this.plugin.setAudioCacheMaxMb(mb);
+            await this.plugin.saveSettings();
+          });
+      })
+      .addButton((btn) =>
+        btn.setButtonText("清空缓存").onClick(async () => {
+          btn.setDisabled(true);
+          btn.setButtonText("清理中...");
+          try {
+            const before = await this.plugin.getAudioCacheStats();
+            await this.plugin.clearAudioCache();
+            new Notice(
+              `已清空音频缓存（释放 ${formatCacheBytes(before.totalBytes)}，${before.entries} 个片段）`,
+              5000
+            );
+          } finally {
+            btn.setDisabled(false);
+            btn.setButtonText("清空缓存");
+            this.display();
+          }
         })
       );
   }

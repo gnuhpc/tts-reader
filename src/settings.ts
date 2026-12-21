@@ -19,6 +19,8 @@ export const DEFAULT_SETTINGS: ReadifyPluginSettings = {
 
   exportFolder: "Readify Audio",
   embedExportedAudioInNote: false,
+  audioCacheEnabled: true,
+  audioCacheMaxMb: 200,
 
   cleanOptions: {
     skipFrontmatter: true,

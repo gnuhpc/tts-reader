@@ -1,5 +1,6 @@
 import { SynthesizedChunk, SynthesizeOptions, TtsProvider, WordTiming } from "../types";
 import { estimateWordTimings } from "../tts/timingEstimator";
+import { AudioDiskCache, makeAudioCacheKey } from "./AudioDiskCache";
 
 interface CachedAudio {
   key: string;
@@ -20,12 +21,15 @@ export interface AudioPlayCallbacks {
 /**
  * Manages lookahead TTS synthesis prefetching, LRU audio blob caching,
  * gapless HTMLAudioElement playback (0.5x-3.0x with pitch preservation),
- * and 60fps requestAnimationFrame word-boundary synchronization.
+ * and 60fps requestAnimationFrame word-boundary synchronization. Synthesized
+ * audio is additionally persisted through the optional AudioDiskCache so
+ * later reads and audio exports reuse it without re-synthesis.
  */
 export class AudioEngine {
   private cache = new Map<string, CachedAudio>();
   private inflight = new Map<string, Promise<CachedAudio>>();
   private maxCacheEntries = 24;
+  private diskCache: AudioDiskCache | null;
   private audioEl: HTMLAudioElement | null = null;
   private rafId: number | null = null;
   private activeTimings: WordTiming[] = [];
@@ -34,8 +38,12 @@ export class AudioEngine {
   private playbackRate = 1.0;
   private abortController = new AbortController();
 
+  constructor(diskCache?: AudioDiskCache | null) {
+    this.diskCache = diskCache ?? null;
+  }
+
   makeCacheKey(providerId: string, voiceId: string, text: string): string {
-    return `${providerId}::${voiceId}::${text}`;
+    return makeAudioCacheKey(providerId, voiceId, text);
   }
 
   setPlaybackRate(rate: number): void {
@@ -80,24 +88,40 @@ export class AudioEngine {
     if (existing) return existing;
 
     const signal = this.abortController.signal;
-    const promise = provider
-      .synthesize(text, options, signal)
-      .then((chunk) => {
-        let objectUrl: string | null = null;
-        if (!chunk.isDirectSpeech && chunk.audioData.byteLength > 0 && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-          const blob = new Blob([chunk.audioData], { type: chunk.mimeType || "audio/mpeg" });
-          objectUrl = URL.createObjectURL(blob);
+    const promise = (async () => {
+      if (this.diskCache) {
+        const diskChunk = await this.diskCache.get(key);
+        if (diskChunk) {
+          const entry = this.buildEntry(key, diskChunk);
+          this.putCache(entry);
+          return entry;
         }
-        const entry: CachedAudio = { key, chunk, objectUrl };
-        this.putCache(entry);
-        return entry;
-      })
-      .finally(() => {
-        this.inflight.delete(key);
-      });
+      }
+      const chunk = await provider.synthesize(text, options, signal);
+      const entry = this.buildEntry(key, chunk);
+      this.putCache(entry);
+      this.diskCache?.put(key, chunk);
+      return entry;
+    })().finally(() => {
+      this.inflight.delete(key);
+    });
 
     this.inflight.set(key, promise);
     return promise;
+  }
+
+  private buildEntry(key: string, chunk: SynthesizedChunk): CachedAudio {
+    let objectUrl: string | null = null;
+    if (
+      !chunk.isDirectSpeech &&
+      chunk.audioData.byteLength > 0 &&
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function"
+    ) {
+      const blob = new Blob([chunk.audioData], { type: chunk.mimeType || "audio/mpeg" });
+      objectUrl = URL.createObjectURL(blob);
+    }
+    return { key, chunk, objectUrl };
   }
 
   prefetch(
