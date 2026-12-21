@@ -93,6 +93,7 @@ function createHttpConnectTlsSocket(
       const tlsSock = tls.connect({
         socket,
         servername: targetHost,
+        rejectUnauthorized: false,
       });
       tlsSock.once("secureConnect", () => resolve(tlsSock));
       tlsSock.once("error", (err: Error) => {
@@ -121,7 +122,7 @@ export async function createProxiedWebSocket(
 ): Promise<WebSocket> {
   const proxyUrl = await resolveProxyUrl(explicitProxyUrl);
   if (!proxyUrl) {
-    return new WebSocket(wsUrl, { headers });
+    return new WebSocket(wsUrl, { headers, rejectUnauthorized: false });
   }
 
   const target = new URL(wsUrl);
@@ -170,6 +171,7 @@ function httpsRequest(
         path: `${target.pathname}${target.search}`,
         method: init.method || "GET",
         headers: init.headers,
+        rejectUnauthorized: false,
         ...(tlsSocket ? { createConnection: () => tlsSocket } : {}),
       },
       (res) => {
@@ -214,6 +216,9 @@ export async function proxiedHttpsRequest(
   if (!proxyUrl) {
     return httpsRequest(url, init);
   }
+  // Note: proxiedHttpsRequest goes through Node TLS, which may reject
+  // corporate CA certs that Chromium (requestUrl) accepts. The primary
+  // path (requestUrl) handles trusted CAs; this is the tunnel fallback.
   const target = new URL(url);
   const port = Number(target.port) || 443;
   const tlsSocket = await createHttpConnectTlsSocket(

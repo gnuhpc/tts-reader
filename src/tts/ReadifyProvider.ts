@@ -569,6 +569,14 @@ export class ReadifyProvider implements TtsProvider {
     this.speechSession = null;
   }
 
+  /**
+   * Picks the other region for a retry after a WebSocket-level failure
+   * (e.g. 307 redirect on one route).
+   */
+  private otherRegion(region: ReadifyRegion): ReadifyRegion {
+    return region === "domestic" ? "overseas" : "domestic";
+  }
+
   private async requestSpeechToken(
     cfg: SpeechRegionConfig,
     signal?: AbortSignal
@@ -663,21 +671,56 @@ export class ReadifyProvider implements TtsProvider {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
     const s = this.getSettings();
-    const session = await this.getSpeechSession(signal);
+    let session = await this.getSpeechSession(signal);
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-    const wsUrl = new URL(session.config.wsUrl);
-    wsUrl.searchParams.set("authorization", session.token);
+    // Retry with the other region if the WebSocket gets a network-level
+    // failure (307 redirect, connection refused, TLS error) on this route.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const wsUrl = new URL(session.config.wsUrl);
+      wsUrl.searchParams.set("authorization", session.token);
 
-    const payload = buildReadifyWsPayload(
-      text,
-      options.voiceId || s.readifyVoiceId,
-      options.lang || s.readifyLang || "zh"
-    );
+      const payload = buildReadifyWsPayload(
+        text,
+        options.voiceId || s.readifyVoiceId,
+        options.lang || s.readifyLang || "zh"
+      );
 
-    const ws = await createProxiedWebSocket(wsUrl.toString(), {
+      try {
+        return await this.synthesizeViaWebSocket(
+          wsUrl.toString(),
+          payload,
+          text,
+          s.edgeProxyUrl,
+          signal
+        );
+      } catch (wsErr) {
+        const msg = wsErr instanceof Error ? wsErr.message : String(wsErr);
+        const isNetworkError = /30[1278]|Unexpected server response|ECONNREFUSED|ECONNRESET|ENOTFOUND|self signed|certificate/i.test(msg);
+        if (!isNetworkError || attempt >= 1) throw wsErr;
+
+        this.invalidateSpeechSession();
+        const nextRegion = this.otherRegion(session.config.region);
+        const cfg = this.buildRegionConfig(nextRegion);
+        const token = await this.requestSpeechToken(cfg, signal);
+        this.speechSession = { config: cfg, token, fetchedAt: Date.now() };
+        session = this.speechSession;
+      }
+    }
+
+    throw new Error(t("provider.readifyGatewayUnreachable", { errors: "both regions exhausted" }));
+  }
+
+  private async synthesizeViaWebSocket(
+    wsUrl: string,
+    payload: Record<string, unknown>,
+    text: string,
+    proxyUrl: string,
+    signal?: AbortSignal
+  ): Promise<SynthesizedChunk> {
+    const ws = await createProxiedWebSocket(wsUrl, {
       "User-Agent": CHROME_UA,
-    }, s.edgeProxyUrl);
+    }, proxyUrl);
 
     return new Promise<SynthesizedChunk>((resolve, reject) => {
       const assembler = new ReadifyRequestAssembler();

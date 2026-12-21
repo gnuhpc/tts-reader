@@ -2,9 +2,8 @@ import { App, Notice, PluginSettingTab, Setting, getLanguage } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem, SettingGroup } from "obsidian";
 import { ReadifyPluginSettings, TtsProviderId } from "../types";
 import { CURATED_EDGE_VOICES } from "../tts/EdgeTtsProvider";
-import { OPENAI_TTS_VOICES } from "../tts/OpenAiTtsProvider";
-import { DASHSCOPE_TTS_VOICES } from "../tts/DashScopeTtsProvider";
 import { READIFY_REGION_ENDPOINTS } from "../tts/ReadifyProvider";
+import { DashScopeTtsProvider } from "../tts/DashScopeTtsProvider";
 import { ReadifyLoginModal } from "./ReadifyLoginModal";
 import { formatCacheBytes } from "../player/AudioDiskCache";
 import { setUiLang, resolveUiLang, t } from "../i18n";
@@ -37,7 +36,6 @@ function providerOptions(): Record<string, string> {
   return {
     edge: t("settings.provider.option.edge"),
     readify: t("settings.provider.option.readify"),
-    openai: t("settings.provider.option.openai"),
     dashscope: t("settings.provider.option.dashscope"),
     webspeech: t("settings.provider.option.webspeech"),
   };
@@ -56,14 +54,6 @@ function uiLanguageOptions(): Record<string, string> {
 
 const EDGE_VOICE_OPTIONS: Record<string, string> = Object.fromEntries(
   CURATED_EDGE_VOICES.map((v) => [v.id, `${v.name} [${v.lang}]`])
-);
-
-const OPENAI_VOICE_OPTIONS: Record<string, string> = Object.fromEntries(
-  OPENAI_TTS_VOICES.map((v) => [v.id, v.name])
-);
-
-const DASHSCOPE_VOICE_OPTIONS: Record<string, string> = Object.fromEntries(
-  DASHSCOPE_TTS_VOICES.map((v) => [v.id, v.name])
 );
 
 const CLEAN_FLAG_KEYS = [
@@ -282,48 +272,6 @@ export class ReadifySettingTab extends PluginSettingTab {
         heading: t("settings.group4"),
         items: [
           {
-            name: t("settings.openaiBaseUrl.name"),
-            desc: t("settings.openaiBaseUrl.desc"),
-            control: {
-              type: "text",
-              key: "openaiTtsBaseUrl",
-              placeholder: "https://api.openai.com/v1",
-              defaultValue: "https://api.openai.com/v1",
-            },
-          },
-          this.passwordSetting(
-            t("settings.openaiKey.name"),
-            t("settings.openaiKey.desc"),
-            "sk-...",
-            "openaiTtsApiKey"
-          ),
-          this.actionButton(
-            t("settings.openaiTest.name"),
-            t("settings.openaiTest.desc"),
-            t("settings.openaiTest.name"),
-            () => void this.runEngineTest("openai")
-          ),
-          {
-            name: t("settings.openaiModel.name"),
-            desc: t("settings.openaiModel.desc"),
-            control: {
-              type: "text",
-              key: "openaiTtsModel",
-              placeholder: "gpt-4o-mini-tts",
-              defaultValue: "gpt-4o-mini-tts",
-            },
-          },
-          {
-            name: t("settings.openaiVoice.name"),
-            control: { type: "dropdown", key: "openaiTtsVoice", options: OPENAI_VOICE_OPTIONS },
-          },
-        ],
-      },
-      {
-        type: "group",
-        heading: t("settings.group5"),
-        items: [
-          {
             name: t("settings.dashscopeBaseUrl.name"),
             desc: t("settings.dashscopeBaseUrl.desc"),
             control: {
@@ -348,26 +296,44 @@ export class ReadifySettingTab extends PluginSettingTab {
           {
             name: t("settings.dashscopeModel.name"),
             desc: t("settings.dashscopeModel.desc"),
-            control: {
-              type: "text",
-              key: "dashscopeTtsModel",
-              placeholder: "qwen3-tts-flash",
-              defaultValue: "qwen3-tts-flash",
+            render: (setting: Setting) => {
+              setting.addDropdown((dd) => {
+                const models: Array<[string, string]> = [
+                  ["qwen3-tts-flash", "qwen3-tts-flash (推荐)"],
+                  ["qwen3-tts-flash-realtime", "qwen3-tts-flash-realtime"],
+                  ["qwen-audio-3.1-tts-flash", "qwen-audio-3.1-tts-flash"],
+                  ["qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-plus"],
+                  ["cosyvoice-v3-flash", "cosyvoice-v3-flash"],
+                  ["cosyvoice-v3-plus", "cosyvoice-v3-plus"],
+                ];
+                for (const [id, name] of models) dd.addOption(id, name);
+                const current = this.plugin.pluginSettings.dashscopeTtsModel || "qwen3-tts-flash";
+                dd.setValue(models.some(([id]) => id === current) ? current : "qwen3-tts-flash");
+                dd.onChange(async (v) => {
+                  await this.plugin.pluginSettingsAssign("dashscopeTtsModel", v);
+                });
+              });
             },
           },
           {
             name: t("settings.dashscopeVoice.name"),
-            control: {
-              type: "dropdown",
-              key: "dashscopeTtsVoice",
-              options: DASHSCOPE_VOICE_OPTIONS,
+            render: (setting: Setting) => {
+              setting.addDropdown((dd) => {
+                for (const v of DashScopeTtsProvider.KNOWN_VOICES) {
+                  dd.addOption(v.id, v.name);
+                }
+                dd.setValue(this.plugin.pluginSettings.dashscopeTtsVoice || "Cherry");
+                dd.onChange(async (v) => {
+                  await this.plugin.pluginSettingsAssign("dashscopeTtsVoice", v);
+                });
+              });
             },
           },
         ],
       },
       {
         type: "group",
-        heading: t("settings.group6"),
+        heading: t("settings.group5"),
         items: CLEAN_FLAG_KEYS.map((key) => ({
           name: t(`settings.clean.${key}` as const),
           desc: t(`settings.clean.${key}.desc` as const),
@@ -376,7 +342,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       },
       {
         type: "group",
-        heading: t("settings.group7"),
+        heading: t("settings.group6"),
         items: [
           {
             name: t("settings.exportFolder.name"),
@@ -397,7 +363,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       },
       {
         type: "group",
-        heading: t("settings.group8"),
+        heading: t("settings.group7"),
         items: [
           {
             name: t("settings.cacheStats.name"),

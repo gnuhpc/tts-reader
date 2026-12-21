@@ -8,38 +8,71 @@ import {
 } from "../types";
 import { httpRequest } from "./httpClient";
 
-export const DASHSCOPE_TTS_VOICES: VoiceOption[] = [
-  { id: "Cherry", name: "Cherry (阳光亲切女声)", lang: "zh-CN", gender: "female", provider: "dashscope" },
-  { id: "Ethan", name: "Ethan (标准阳光男声)", lang: "zh-CN", gender: "male", provider: "dashscope" },
-  { id: "Chelsie", name: "Chelsie (温柔优雅女声)", lang: "zh-CN", gender: "female", provider: "dashscope" },
-  { id: "Serena", name: "Serena (温婉知性女声)", lang: "zh-CN", gender: "female", provider: "dashscope" },
-  { id: "longxiaochun", name: "龙小淳 (CosyVoice)", lang: "zh-CN", gender: "female", provider: "dashscope" },
-  { id: "longlaotie", name: "龙老铁 (CosyVoice)", lang: "zh-CN", gender: "male", provider: "dashscope" },
-];
-
 /**
- * Alibaba Cloud DashScope (百炼) TTS Provider supporting Qwen-TTS multimodal generation API.
+ * Alibaba Cloud DashScope / MaaS TTS Provider.
+ * Model list is discovered dynamically from the compatible-mode /models
+ * endpoint; synthesis uses the native DashScope multimodal-generation API
+ * which returns an audio URL to download.
  */
 export class DashScopeTtsProvider implements TtsProvider {
   readonly id = "dashscope" as const;
   readonly name = t("provider.dashscopeName");
 
   private getSettings: () => ReadifyPluginSettings;
+  private cachedModels: VoiceOption[] | null = null;
 
   constructor(getSettings: () => ReadifyPluginSettings) {
     this.getSettings = getSettings;
   }
 
   async listVoices(): Promise<VoiceOption[]> {
-    const custom = this.getSettings().dashscopeTtsVoice.trim();
-    if (custom && !DASHSCOPE_TTS_VOICES.some((v) => v.id === custom)) {
-      return [
-        { id: custom, name: `${custom} (自定义)`, lang: "zh-CN", provider: "dashscope" },
-        ...DASHSCOPE_TTS_VOICES,
-      ];
+    const s = this.getSettings();
+    const apiKey = s.dashscopeApiKey.trim();
+    if (!apiKey) return this.fallbackVoices();
+    if (this.cachedModels) return this.cachedModels;
+
+    const modelsUrl = (
+      s.dashscopeTtsBaseUrl.trim() ||
+      "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    ).replace(/\/+$/, "");
+
+    try {
+      const resp = await httpRequest({
+        url: `${modelsUrl}/models`,
+        method: "GET",
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      if (!resp.ok) return this.fallbackVoices();
+      const json = resp.json<{ data?: Array<{ id: string }> }>();
+      const ttsModels = (json.data || [])
+        .map((m) => m.id)
+        .filter((id) => /tts|speech|voice/i.test(id) && !/realtime|asr/i.test(id));
+      const voices = ttsModels.map((model) => ({
+        id: model,
+        name: model,
+        lang: "zh-CN",
+        provider: "dashscope" as const,
+      }));
+      this.cachedModels = voices.length > 0 ? voices : this.fallbackVoices();
+      return this.cachedModels;
+    } catch {
+      return this.fallbackVoices();
     }
-    return DASHSCOPE_TTS_VOICES;
   }
+
+  private fallbackVoices(): VoiceOption[] {
+    return [
+      { id: "qwen3-tts-flash", name: "qwen3-tts-flash", lang: "zh-CN", provider: "dashscope" },
+    ];
+  }
+
+  /** Known system voices verified against the qwen3-tts-flash model. */
+  static readonly KNOWN_VOICES: VoiceOption[] = [
+    { id: "Cherry", name: "Cherry (阳光亲切女声)", lang: "zh-CN", gender: "female", provider: "dashscope" },
+    { id: "Ethan", name: "Ethan (标准阳光男声)", lang: "zh-CN", gender: "male", provider: "dashscope" },
+    { id: "Serena", name: "Serena (温婉知性女声)", lang: "zh-CN", gender: "female", provider: "dashscope" },
+    { id: "Chelsie", name: "Chelsie (温柔优雅女声)", lang: "zh-CN", gender: "female", provider: "dashscope" },
+  ];
 
   async synthesize(
     text: string,
@@ -52,30 +85,29 @@ export class DashScopeTtsProvider implements TtsProvider {
       throw new Error(t("provider.dashscopeNoKey"));
     }
 
-    const baseUrl = (
-      s.dashscopeTtsBaseUrl.trim() || "https://dashscope.aliyuncs.com/api/v1"
-    ).replace(/\/+$/, "");
+    const model = options.voiceId || s.dashscopeTtsModel.trim() || "qwen3-tts-flash";
+    const voice = s.dashscopeTtsVoice.trim() || "Cherry";
 
+    // Synthesis always goes through the native DashScope API — the
+    // compatible-mode chat/completions endpoint does not support TTS.
     const resp = await httpRequest({
-      url: `${baseUrl}/services/aigc/multimodal-generation/generation`,
+      url: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: s.dashscopeTtsModel.trim() || "qwen3-tts-flash",
-        input: {
-          text,
-          voice: options.voiceId || s.dashscopeTtsVoice || "Cherry",
-          language_type: "Auto",
-        },
+        model,
+        input: { text, voice, language_type: "Auto" },
       }),
       signal,
     });
 
     if (!resp.ok) {
-      throw new Error(`DashScope TTS 错误 (HTTP ${resp.status}): ${resp.text.slice(0, 200)}`);
+      throw new Error(
+        `DashScope TTS (${model}) HTTP ${resp.status}: ${resp.text.slice(0, 200)}`
+      );
     }
 
     const json = resp.json<{
@@ -99,29 +131,25 @@ export class DashScopeTtsProvider implements TtsProvider {
         throw new Error(`DashScope 音频下载失败 (HTTP ${audioResp.status})`);
       }
       const mimeType = audioResp.headers["content-type"] || "audio/wav";
-      return {
-        audioData: audioResp.arrayBuffer,
-        mimeType,
-        timings: [],
-      };
+      return { audioData: audioResp.arrayBuffer, mimeType, timings: [] };
     }
 
-    throw new Error(`DashScope 未返回音频数据：${json.message || "unknown"}`);
+    throw new Error(`DashScope TTS (${model}) 未返回音频数据`);
   }
 
   async testConnection(): Promise<{ ok: boolean; message: string }> {
     try {
-      const res = await this.synthesize(t("provider.dashscopeTestText"), {
-        voiceId: this.getSettings().dashscopeTtsVoice || "Cherry",
-      });
+      const voices = await this.listVoices();
+      const model = this.getSettings().dashscopeTtsModel.trim() || "qwen3-tts-flash";
+      const res = await this.synthesize(t("provider.dashscopeTestText"), { voiceId: model });
       return {
         ok: res.audioData.byteLength > 0,
-        message: `DashScope TTS 正常（返回 ${res.audioData.byteLength} 字节音频）`,
+        message: `DashScope TTS 正常（${voices.length} 个模型，返回 ${res.audioData.byteLength} 字节音频）`,
       };
     } catch (err) {
       return {
         ok: false,
-        message: err instanceof Error ? err.message : String(err),
+        message: `DashScope TTS 测试失败：${err instanceof Error ? err.message : String(err)}`,
       };
     }
   }
