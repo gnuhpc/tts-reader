@@ -138,7 +138,6 @@ describe("PlaybackController position memory", () => {
   });
 
   it("remaps after document edits and drops the stale offset", async () => {
-    const original = [seg(0, 0, "一。"), seg(1, 2, "二。"), seg(2, 4, "三。")];
     const edited = [seg(0, 0, "插入句。"), seg(1, 4, "二。"), seg(2, 6, "三。"), seg(3, 8, "四。")];
     const { controller, settings } = makeController({
       positions: {
@@ -168,7 +167,7 @@ describe("PlaybackController position memory", () => {
     const { controller, settings } = makeController({
       positions: { "note.md": savedRecord({ segmentIndex: 0, sourceOffset: 0 }) },
     });
-    controller.startDocument(makeAdapter(segments), { resumeSaved: true });
+    void controller.startDocument(makeAdapter(segments), { resumeSaved: true });
     (controller as unknown as { clearFinishedPosition: () => void }).clearFinishedPosition();
     expect(settings.positions["note.md"]).toBeUndefined();
   });

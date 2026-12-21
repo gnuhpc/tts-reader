@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   ReadifyPluginSettings,
   SynthesizedChunk,
@@ -21,7 +22,7 @@ export const DASHSCOPE_TTS_VOICES: VoiceOption[] = [
  */
 export class DashScopeTtsProvider implements TtsProvider {
   readonly id = "dashscope" as const;
-  readonly name = "Qwen / 阿里云百炼 TTS";
+  readonly name = t("provider.dashscopeName");
 
   private getSettings: () => ReadifyPluginSettings;
 
@@ -48,7 +49,7 @@ export class DashScopeTtsProvider implements TtsProvider {
     const s = this.getSettings();
     const apiKey = s.dashscopeApiKey.trim();
     if (!apiKey) {
-      throw new Error("请先在设置中配置阿里云百炼 DashScope API Key");
+      throw new Error(t("provider.dashscopeNoKey"));
     }
 
     const baseUrl = (
@@ -110,7 +111,7 @@ export class DashScopeTtsProvider implements TtsProvider {
 
   async testConnection(): Promise<{ ok: boolean; message: string }> {
     try {
-      const res = await this.synthesize("百炼语音测试成功。", {
+      const res = await this.synthesize(t("provider.dashscopeTestText"), {
         voiceId: this.getSettings().dashscopeTtsVoice || "Cherry",
       });
       return {

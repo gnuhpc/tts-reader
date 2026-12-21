@@ -1,6 +1,7 @@
 import { SynthesizedChunk, SynthesizeOptions, TtsProvider, WordTiming } from "../types";
 import { estimateWordTimings } from "../tts/timingEstimator";
 import { AudioDiskCache, makeAudioCacheKey } from "./AudioDiskCache";
+import { t } from "../i18n";
 
 interface CachedAudio {
   key: string;
@@ -211,7 +212,7 @@ export class AudioEngine {
 
     audio.addEventListener("error", () => {
       this.stopSyncLoop();
-      callbacks.onError?.(new Error("音频解码或播放失败"));
+      callbacks.onError?.(new Error(t("playback.decodeError")));
     });
 
     await audio.play();

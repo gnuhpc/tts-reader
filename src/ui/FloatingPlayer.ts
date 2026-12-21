@@ -10,8 +10,10 @@ import { PlaybackController } from "../player/PlaybackController";
 import { ProviderRegistry } from "../tts/ProviderRegistry";
 import { formatPlaybackTime } from "../player/timeline";
 import { deriveVoiceButtonLabel } from "./voiceLabel";
+import { t } from "../i18n";
 
 export interface FloatingPlayerActions {
+  getMountDocument: () => Document;
   onExportAudio: () => void;
   onCancelExport: () => void;
   onStartActiveDocument: () => void;
@@ -97,7 +99,7 @@ export class FloatingPlayer {
   private ensureMounted(): void {
     if (this.rootEl && this.rootEl.isConnected) return;
 
-    const root = document.createElement("div");
+    const root = createDiv();
     root.className = "readify-tts-floating-root";
     const s = this.getSettings();
     if (s.floatingPlayerX >= 0 && s.floatingPlayerY >= 0) {
@@ -107,34 +109,34 @@ export class FloatingPlayer {
     }
 
     // Popover container (speed / voice selector)
-    this.popoverEl = document.createElement("div");
+    this.popoverEl = createDiv();
     this.popoverEl.className = "readify-tts-popover readify-tts-hidden";
     root.appendChild(this.popoverEl);
 
     // Expanded Capsule Bar
-    this.expandedEl = document.createElement("div");
+    this.expandedEl = createDiv();
     this.expandedEl.className = "readify-tts-capsule";
 
-    const topRow = document.createElement("div");
+    const topRow = createDiv();
     topRow.className = "readify-tts-capsule-header";
 
-    const dragHandle = document.createElement("span");
+    const dragHandle = createSpan();
     dragHandle.className = "readify-tts-drag-handle";
-    dragHandle.title = "拖动播放器";
+    dragHandle.title = t("player.drag");
     setIcon(dragHandle, "grip-vertical");
 
-    this.titleEl = document.createElement("span");
+    this.titleEl = createSpan();
     this.titleEl.className = "readify-tts-title";
     this.titleEl.textContent = "TTS Reader";
 
-    this.progressTextEl = document.createElement("span");
+    this.progressTextEl = createSpan();
     this.progressTextEl.className = "readify-tts-counter";
     this.progressTextEl.textContent = "0 / 0";
 
-    const collapseBtn = this.makeIconBtn("minimize-2", "折叠为迷你胶囊", () => {
+    const collapseBtn = this.makeIconBtn("minimize-2", t("player.collapse"), () => {
       this.setCollapsed(true);
     });
-    const closeBtn = this.makeIconBtn("x", "关闭播放器", () => {
+    const closeBtn = this.makeIconBtn("x", t("player.close"), () => {
       this.controller.stop(true);
       this.hide();
     });
@@ -142,13 +144,13 @@ export class FloatingPlayer {
     topRow.append(dragHandle, this.titleEl, this.progressTextEl, collapseBtn, closeBtn);
 
     // Progress bar + time labels (0:00 ... total)
-    const timelineWrap = document.createElement("div");
+    const timelineWrap = createDiv();
     timelineWrap.className = "readify-tts-timeline";
 
-    const progressBar = document.createElement("div");
+    const progressBar = createDiv();
     progressBar.className = "readify-tts-progress-track";
-    progressBar.title = "点击跳转播放进度";
-    this.progressFillEl = document.createElement("div");
+    progressBar.title = t("player.seek");
+    this.progressFillEl = createDiv();
     this.progressFillEl.className = "readify-tts-progress-fill";
     progressBar.appendChild(this.progressFillEl);
     progressBar.addEventListener("click", (ev) => {
@@ -159,13 +161,13 @@ export class FloatingPlayer {
       void this.controller.seekToTime(ratio * totalDur);
     });
 
-    const timeRow = document.createElement("div");
+    const timeRow = createDiv();
     timeRow.className = "readify-tts-time-row";
-    this.currentTimeEl = document.createElement("span");
+    this.currentTimeEl = createSpan();
     this.currentTimeEl.className = "readify-tts-time-current";
     this.currentTimeEl.textContent = "0:00";
 
-    this.totalTimeEl = document.createElement("span");
+    this.totalTimeEl = createSpan();
     this.totalTimeEl.className = "readify-tts-time-total";
     this.totalTimeEl.textContent = "0:00";
     timeRow.append(this.currentTimeEl, this.totalTimeEl);
@@ -173,24 +175,24 @@ export class FloatingPlayer {
     timelineWrap.append(progressBar, timeRow);
 
     // Transport Controls Row: Prev | -10s | Play/Pause | +10s | Next
-    const transportRow = document.createElement("div");
+    const transportRow = createDiv();
     transportRow.className = "readify-tts-controls";
 
-    const prevBtn = this.makeIconBtn("skip-back", "上一句", () => {
+    const prevBtn = this.makeIconBtn("skip-back", t("player.prev"), () => {
       void this.controller.prev();
     });
 
-    const back10Btn = document.createElement("button");
+    const back10Btn = createEl("button");
     back10Btn.type = "button";
     back10Btn.className = "readify-tts-skip-btn";
-    back10Btn.title = "快退 10 秒";
+    back10Btn.title = t("player.back10");
     back10Btn.textContent = "-10s";
     back10Btn.addEventListener("click", (e) => {
       e.stopPropagation();
       void this.controller.seekBy(-10);
     });
 
-    this.playBtn = this.makeIconBtn("play", "播放 / 暂停", () => {
+    this.playBtn = this.makeIconBtn("play", t("player.playPause"), () => {
       if (this.lastSnapshot.totalSegments === 0) {
         this.actions.onStartActiveDocument();
       } else {
@@ -199,39 +201,39 @@ export class FloatingPlayer {
     });
     this.playBtn.classList.add("readify-tts-btn-primary");
 
-    const fwd10Btn = document.createElement("button");
+    const fwd10Btn = createEl("button");
     fwd10Btn.type = "button";
     fwd10Btn.className = "readify-tts-skip-btn";
-    fwd10Btn.title = "快进 10 秒";
+    fwd10Btn.title = t("player.fwd10");
     fwd10Btn.textContent = "+10s";
     fwd10Btn.addEventListener("click", (e) => {
       e.stopPropagation();
       void this.controller.seekBy(10);
     });
 
-    const nextBtn = this.makeIconBtn("skip-forward", "下一句", () => {
+    const nextBtn = this.makeIconBtn("skip-forward", t("player.next"), () => {
       void this.controller.next();
     });
 
     transportRow.append(prevBtn, back10Btn, this.playBtn, fwd10Btn, nextBtn);
 
     // Utility Row: Speed | Voice | Export Audio
-    const utilRow = document.createElement("div");
+    const utilRow = createDiv();
     utilRow.className = "readify-tts-util-row";
 
-    this.speedBtn = document.createElement("button");
+    this.speedBtn = createEl("button");
     this.speedBtn.className = "readify-tts-pill-btn";
-    this.speedBtn.title = "调整语速";
+    this.speedBtn.title = t("player.speed");
     this.speedBtn.textContent = `${this.getSettings().playbackRate.toFixed(1)}x`;
     this.speedBtn.addEventListener("click", () => this.toggleSpeedPopover());
 
-    this.voiceBtn = document.createElement("button");
+    this.voiceBtn = createEl("button");
     this.voiceBtn.className = "readify-tts-pill-btn readify-tts-voice-trigger";
-    this.voiceBtn.title = "切换引擎与音色";
-    this.voiceBtn.textContent = "音色";
+    this.voiceBtn.title = t("player.voice");
+    this.voiceBtn.textContent = t("player.voiceShort");
     this.voiceBtn.addEventListener("click", () => void this.toggleVoicePopover());
 
-    this.exportBtn = document.createElement("button");
+    this.exportBtn = createEl("button");
     this.exportBtn.type = "button";
     this.exportBtn.className = "readify-tts-icon-btn readify-tts-btn-accent";
     this.exportBtn.addEventListener("click", (e) => {
@@ -246,17 +248,17 @@ export class FloatingPlayer {
 
     utilRow.append(this.speedBtn, this.voiceBtn, this.exportBtn);
 
-    this.statusEl = document.createElement("div");
+    this.statusEl = createDiv();
     this.statusEl.className = "readify-tts-status readify-tts-hidden";
 
     this.expandedEl.append(topRow, timelineWrap, transportRow, utilRow, this.statusEl);
     root.appendChild(this.expandedEl);
 
     // Collapsed Mini Pill
-    this.collapsedEl = document.createElement("div");
+    this.collapsedEl = createDiv();
     this.collapsedEl.className = "readify-tts-mini-pill";
 
-    this.collapsedPlayBtn = this.makeIconBtn("play", "播放 / 暂停", () => {
+    this.collapsedPlayBtn = this.makeIconBtn("play", t("player.playPause"), () => {
       if (this.lastSnapshot.totalSegments === 0) {
         this.actions.onStartActiveDocument();
       } else {
@@ -265,7 +267,7 @@ export class FloatingPlayer {
     });
     this.collapsedPlayBtn.classList.add("readify-tts-btn-primary");
 
-    const expandBtn = this.makeIconBtn("maximize-2", "展开播放器", () => {
+    const expandBtn = this.makeIconBtn("maximize-2", t("player.expand"), () => {
       this.setCollapsed(false);
     });
 
@@ -275,13 +277,13 @@ export class FloatingPlayer {
     this.bindDrag(root, topRow);
     this.bindDrag(root, this.collapsedEl);
 
-    document.body.appendChild(root);
+    this.actions.getMountDocument().body.appendChild(root);
     this.rootEl = root;
     this.applyCollapsedState();
   }
 
   private makeIconBtn(icon: string, title: string, onClick: () => void): HTMLButtonElement {
-    const btn = document.createElement("button");
+    const btn = createEl("button");
     btn.type = "button";
     btn.className = "readify-tts-icon-btn";
     btn.title = title;
@@ -370,17 +372,17 @@ export class FloatingPlayer {
     this.popoverEl.innerHTML = "";
     this.popoverEl.classList.remove("readify-tts-hidden");
 
-    const title = document.createElement("div");
+    const title = createDiv();
     title.className = "readify-tts-popover-title";
-    title.textContent = "选择语速";
+    title.textContent = t("player.speedTitle");
     this.popoverEl.appendChild(title);
 
-    const grid = document.createElement("div");
+    const grid = createDiv();
     grid.className = "readify-tts-speed-grid";
     const current = this.getSettings().playbackRate;
 
     for (const rate of SPEED_PRESETS) {
-      const btn = document.createElement("button");
+      const btn = createEl("button");
       btn.type = "button";
       btn.className = "readify-tts-speed-chip";
       if (Math.abs(rate - current) < 0.01) btn.classList.add("is-active");
@@ -406,15 +408,15 @@ export class FloatingPlayer {
     const s = this.getSettings();
     let selectedProvider: TtsProviderId = s.providerId;
 
-    const header = document.createElement("div");
+    const header = createDiv();
     header.className = "readify-tts-popover-title";
-    header.textContent = "选择引擎与音色";
+    header.textContent = t("player.voiceTitle");
     this.popoverEl.appendChild(header);
 
-    const tabs = document.createElement("div");
+    const tabs = createDiv();
     tabs.className = "readify-tts-provider-tabs";
 
-    const listEl = document.createElement("div");
+    const listEl = createDiv();
     listEl.className = "readify-tts-voice-list";
 
     const renderVoices = async (pid: TtsProviderId) => {
@@ -423,7 +425,7 @@ export class FloatingPlayer {
         el.classList.toggle("is-active", (el as HTMLElement).dataset.pid === pid);
       });
       listEl.empty();
-      listEl.createDiv({ cls: "readify-tts-voice-loading", text: "正在加载音色列表..." });
+      listEl.createDiv({ cls: "readify-tts-voice-loading", text: t("player.loadingVoices") });
       const provider = this.registry.get(pid);
       let voices: VoiceOption[] = [];
       try {
@@ -436,12 +438,12 @@ export class FloatingPlayer {
       }
       listEl.innerHTML = "";
       if (pid === "readify" && !this.getSettings().readifyAccessToken.trim()) {
-        const loginRow = document.createElement("div");
+        const loginRow = createDiv();
         loginRow.className = "readify-tts-voice-loading";
-        const loginBtn = document.createElement("button");
+        const loginBtn = createEl("button");
         loginBtn.type = "button";
         loginBtn.className = "readify-tts-action-primary";
-        loginBtn.textContent = "登录 Readify 同步我的克隆音色（可选）";
+        loginBtn.textContent = t("player.loginSync");
         loginBtn.addEventListener("click", () => {
           this.closePopover();
           this.actions.onOpenReadifyLogin();
@@ -451,7 +453,7 @@ export class FloatingPlayer {
       }
       if (voices.length === 0) {
         listEl.empty();
-        listEl.createDiv({ cls: "readify-tts-voice-loading", text: "暂无可用音色，请先在设置中配置该引擎" });
+        listEl.createDiv({ cls: "readify-tts-voice-loading", text: t("player.noVoices") });
         return;
       }
 
@@ -459,17 +461,17 @@ export class FloatingPlayer {
       const activeProvider = this.getSettings().providerId;
 
       for (const voice of voices.slice(0, 60)) {
-        const item = document.createElement("button");
+        const item = createEl("button");
         item.type = "button";
         item.className = "readify-tts-voice-item";
         if (pid === activeProvider && voice.id === activeId) {
           item.classList.add("is-active");
         }
-        const nameSpan = document.createElement("span");
+        const nameSpan = createSpan();
         nameSpan.className = "readify-tts-voice-name";
         nameSpan.textContent = voice.name;
 
-        const langSpan = document.createElement("span");
+        const langSpan = createSpan();
         langSpan.className = "readify-tts-voice-lang";
         langSpan.textContent = voice.lang;
 
@@ -483,15 +485,15 @@ export class FloatingPlayer {
     };
 
     const providerLabels: Array<[TtsProviderId, string]> = [
-      ["edge", "Edge 免费"],
+      ["edge", t("player.tabEdge")],
       ["readify", "Readify"],
       ["openai", "OpenAI"],
       ["dashscope", "Qwen"],
-      ["webspeech", "离线"],
+      ["webspeech", t("player.tabWebspeech")],
     ];
 
     for (const [pid, label] of providerLabels) {
-      const tab = document.createElement("button");
+      const tab = createEl("button");
       tab.type = "button";
       tab.className = "readify-tts-provider-tab";
       tab.dataset.pid = pid;
@@ -517,18 +519,18 @@ export class FloatingPlayer {
       this.exportBtn.className = "readify-tts-export-stop-btn";
       this.exportBtn.title = this.exportProgressText
         ? `点击停止导出（${this.exportProgressText}）`
-        : "点击停止导出";
-      const iconWrap = document.createElement("span");
+        : t("player.stopExport");
+      const iconWrap = createSpan();
       iconWrap.className = "readify-tts-inline-icon";
       setIcon(iconWrap, "square");
-      const label = document.createElement("span");
+      const label = createSpan();
       label.textContent = this.exportProgressText
         ? `停止 ${this.exportProgressText}`
-        : "停止导出";
+        : t("player.stopExportShort");
       this.exportBtn.append(iconWrap, label);
     } else {
       this.exportBtn.className = "readify-tts-icon-btn readify-tts-btn-accent";
-      this.exportBtn.title = "导出当前文档为音频文件";
+      this.exportBtn.title = t("player.exportTitle");
       setIcon(this.exportBtn, "download");
     }
   }
@@ -541,7 +543,7 @@ export class FloatingPlayer {
     this.progressTextEl.textContent =
       snap.totalSegments > 0
         ? `${snap.currentIndex + 1} / ${snap.totalSegments}`
-        : "就绪";
+        : t("player.ready");
 
     const pct =
       snap.totalDurationSec > 0

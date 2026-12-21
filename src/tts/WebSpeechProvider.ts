@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   SynthesizedChunk,
   SynthesizeOptions,
@@ -17,7 +18,7 @@ export const NOVELTY_VOICE_BLACKLIST = [
 
 export class WebSpeechProvider implements TtsProvider {
   readonly id = "webspeech" as const;
-  readonly name = "系统离线语音 (Web Speech)";
+  readonly name = t("provider.webspeechName");
 
   async listVoices(): Promise<VoiceOption[]> {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -64,7 +65,7 @@ export class WebSpeechProvider implements TtsProvider {
   async testConnection(): Promise<{ ok: boolean; message: string }> {
     const voices = await this.listVoices();
     if (voices.length === 0) {
-      return { ok: false, message: "当前环境未检测到可用系统离线语音" };
+      return { ok: false, message: t("provider.noWebSpeech") };
     }
     return {
       ok: true,

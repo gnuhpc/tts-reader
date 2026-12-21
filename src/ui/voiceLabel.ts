@@ -1,4 +1,5 @@
 import { TtsProviderId } from "../types";
+import { t } from "../i18n";
 
 /**
  * Best-effort voice button label derived from a voice ID when the catalog
@@ -9,7 +10,7 @@ import { TtsProviderId } from "../types";
 export function deriveVoiceButtonLabel(voiceId: string, providerId: TtsProviderId): string {
   const id = (voiceId || "").trim();
   if (providerId === "readify") {
-    if (id.startsWith("xclone_")) return "克隆音色";
+    if (id.startsWith("xclone_")) return t("voice.cloned");
     if (id.startsWith("prompt_")) return "Readify";
     return id.slice(0, 10) || "Readify";
   }

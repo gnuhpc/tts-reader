@@ -54,18 +54,19 @@ export function parseProxyFromArgv(argv: string[]): string {
   return "";
 }
 
-function detectElectronArgvProxy(): string {
+async function detectElectronArgvProxy(): Promise<string> {
   const fromLocal = parseProxyFromArgv(process.argv || []);
   if (fromLocal) return fromLocal;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires -- electron is external and only present in the Obsidian desktop runtime
-    const electron = require("electron") as { remote?: { process?: { argv?: string[] } } };
+    const electron = (await import("electron")) as {
+      remote?: { process?: { argv?: string[] } };
+    };
     const mainArgv = electron?.remote?.process?.argv;
     if (Array.isArray(mainArgv)) {
       return parseProxyFromArgv(mainArgv);
     }
   } catch {
-    // ignore outside Electron
+    // electron only resolves inside the Obsidian desktop runtime
   }
   return "";
 }
@@ -82,7 +83,7 @@ export async function resolveProxyUrl(explicitProxyUrl?: string): Promise<string
     "";
   if (envProxy.trim()) return envProxy.trim();
 
-  const argvProxy = detectElectronArgvProxy();
+  const argvProxy = await detectElectronArgvProxy();
   if (argvProxy) return argvProxy;
 
   return detectMacOsSystemProxy();

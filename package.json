@@ -1,6 +1,6 @@
 {
   "name": "tts-reader",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "AI text-to-speech reader for Obsidian with real-time follow-along highlighting (Markdown & PDF), draggable floating player, MP3/WAV export, and pluggable TTS backends (Edge Neural, Readify AI, OpenAI, DashScope, Web Speech).",
   "main": "main.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "deploy:vault": "node scripts/deploy-vault.mjs",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {
     "ws": "^8.18.0"
@@ -21,9 +22,12 @@
     "@types/node": "^22.10.0",
     "@types/ws": "^8.5.13",
     "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "happy-dom": "^16.8.1",
     "obsidian": "latest",
     "typescript": "^5.7.3",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^3.0.5"
   },
   "license": "MIT",

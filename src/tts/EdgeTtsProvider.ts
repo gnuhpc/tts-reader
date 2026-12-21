@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import WebSocket from "ws";
 import { httpRequest } from "./httpClient";
+import { rawDataToString } from "../util/wsData";
+import { t } from "../i18n";
 import {
   ReadifyPluginSettings,
   SynthesizedChunk,
@@ -141,7 +143,7 @@ export function parseEdgeMetadataMessage(
 
 export class EdgeTtsProvider implements TtsProvider {
   readonly id = "edge" as const;
-  readonly name = "Edge Neural TTS (免费)";
+  readonly name = t("provider.edgeName");
 
   private cachedVoices: VoiceOption[] | null = null;
   private getSettings?: () => ReadifyPluginSettings;
@@ -323,7 +325,7 @@ export class EdgeTtsProvider implements TtsProvider {
             audioParts.push(frame.audio);
           }
         } else {
-          const txt = raw.toString();
+          const txt = rawDataToString(raw);
           if (/Path:\s*turn\.end/i.test(txt)) {
             finishOk();
           } else if (/Path:\s*audio\.metadata/i.test(txt)) {
@@ -337,7 +339,7 @@ export class EdgeTtsProvider implements TtsProvider {
         const loc = res.headers.location ? ` -> ${res.headers.location.slice(0, 80)}` : "";
         const hint =
           res.statusCode === 307 || res.statusCode === 302
-            ? "（当前网络/代理拦截了 speech.platform.bing.com，可切换至百炼 DashScope、OpenAI 或系统离线语音）"
+            ? t("provider.edgeBlockedHint")
             : "";
         finishError(
           new Error(`Edge TTS 握手返回 HTTP ${res.statusCode}${loc}${hint}`)
@@ -371,7 +373,7 @@ export class EdgeTtsProvider implements TtsProvider {
 
   async testConnection(): Promise<{ ok: boolean; message: string }> {
     try {
-      const res = await this.synthesize("测试连接成功。", {
+      const res = await this.synthesize(t("provider.edgeTestText"), {
         voiceId: "zh-CN-XiaoxiaoNeural",
       });
       return {

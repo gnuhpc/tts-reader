@@ -10,6 +10,7 @@ import { DocumentAdapter } from "../adapters/DocumentAdapter";
 import { ProviderRegistry } from "../tts/ProviderRegistry";
 import { AudioEngine } from "./AudioEngine";
 import { AudioDiskCache } from "./AudioDiskCache";
+import { t } from "../i18n";
 import { buildSegmentsFromPlainText } from "../text/segmenter";
 import {
   computeGlobalElapsedSec,
@@ -182,7 +183,7 @@ export class PlaybackController {
     });
     if (extracted.segments.length === 0) {
       this.status = "idle";
-      this.errorMessage = "当前文档或选区未提取到可朗读文本";
+      this.errorMessage = t("notice.noReadableText");
       this.emit();
       return false;
     }
@@ -571,7 +572,7 @@ export class PlaybackController {
   ): void {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       this.status = "error";
-      this.errorMessage = "当前环境不支持 Web Speech 离线朗读";
+      this.errorMessage = t("playback.noWebSpeech");
       this.emit();
       return;
     }

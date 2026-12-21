@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.7.0
+
+- Settings migrated to the declarative `getSettingDefinitions()` API
+  (Obsidian 1.13+): searchable settings, region-aware login actions, an
+  "Advanced credentials" sub-page, live cache usage. minAppVersion raised to
+  1.13.0 accordingly.
+- Community review warning cleanup: `createEl/createDiv/createSpan` DOM
+  helpers everywhere, runtime externals loaded via dynamic `import()` instead
+  of `require()`, typed JSON field access (no `[object Object]` coercion),
+  popout-safe `window.setTimeout`/`window.clearTimeout`, `getMostRecentLeaf()`
+  instead of deprecated `activeLeaf`, highlight CSS variables applied to every
+  open window (including popouts), voice catalog fetched through
+  `requestUrl`/httpClient, and `vault.configDir` instead of a hardcoded
+  `.obsidian`.
+- eslint + eslint-plugin-obsidianmd wired into `npm run check` (zero
+  findings); Vitest obsidian/electron stubs for the runtime-only modules.
+- README: single-file bilingual (English first), official community plugin
+  browser install path.
+
 ## 1.6.1
 
 - Remove the plugin name from the settings page heading (community review:

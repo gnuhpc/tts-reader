@@ -180,7 +180,7 @@ export class PdfViewAdapter implements DocumentAdapter {
   private getOrCreatePageOverlay(pageNumber: number, pageEl: HTMLElement): HTMLDivElement {
     let overlay = this.overlays.get(pageNumber);
     if (!overlay || !overlay.isConnected) {
-      overlay = document.createElement("div");
+      overlay = createDiv();
       overlay.className = "readify-tts-pdf-overlay";
       pageEl.appendChild(overlay);
       this.overlays.set(pageNumber, overlay);
@@ -208,7 +208,7 @@ export class PdfViewAdapter implements DocumentAdapter {
       let rects: DOMRectList | DOMRect[] = [];
       if (textNode && textNode.nodeType === Node.TEXT_NODE) {
         try {
-          const r = document.createRange();
+          const r = textNode.ownerDocument!.createRange();
           const maxLen = textNode.textContent?.length ?? 0;
           r.setStart(textNode, Math.min(localStart, maxLen));
           r.setEnd(textNode, Math.min(localEnd, maxLen));
@@ -223,7 +223,7 @@ export class PdfViewAdapter implements DocumentAdapter {
       for (let i = 0; i < rects.length; i++) {
         const rect = rects[i];
         if (rect.width <= 0 || rect.height <= 0) continue;
-        const box = document.createElement("div");
+        const box = createDiv();
         box.className = cls;
         box.style.left = `${rect.left - pageRect.left}px`;
         box.style.top = `${rect.top - pageRect.top}px`;

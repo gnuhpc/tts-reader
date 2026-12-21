@@ -1,4 +1,4 @@
-import { FileView, MarkdownView, Notice, Plugin, WorkspaceLeaf, normalizePath } from "obsidian";
+import { FileView, MarkdownView, Notice, Plugin, WorkspaceLeaf, getLanguage, normalizePath } from "obsidian";
 import path from "path";
 import { ReadifyPluginSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./settings";
@@ -14,6 +14,12 @@ import { FloatingPlayer } from "./ui/FloatingPlayer";
 import { ReadifySettingTab } from "./ui/SettingsTab";
 import { ReadifyLoginModal } from "./ui/ReadifyLoginModal";
 import { READIFY_REGION_ENDPOINTS, normalizeReadifyVoiceId } from "./tts/ReadifyProvider";
+import { resolveUiLang, setUiLang, t } from "./i18n";
+
+function applyHighlightVarsTo(doc: Document, settings: ReadifyPluginSettings): void {
+  doc.documentElement.style.setProperty("--readify-tts-sentence-bg", settings.sentenceHighlightColor);
+  doc.documentElement.style.setProperty("--readify-tts-word-bg", settings.wordHighlightColor);
+}
 
 export default class ReadifyTtsPlugin extends Plugin {
   pluginSettings: ReadifyPluginSettings = { ...DEFAULT_SETTINGS };
@@ -28,6 +34,7 @@ export default class ReadifyTtsPlugin extends Plugin {
     await this.loadSettings();
 
     // Register CodeMirror 6 highlight StateField for Markdown Live Preview & Source modes
+    setUiLang(resolveUiLang(this.pluginSettings.uiLanguage, getLanguage()));
     this.registerEditorExtension(readifyHighlightField);
 
     this.registry = new ProviderRegistry(
@@ -61,8 +68,14 @@ export default class ReadifyTtsPlugin extends Plugin {
       this.audioDiskCache
     );
     this.controller.onPositionResumed = ({ segmentIndex, totalSegments }) => {
-      new Notice(`已从上次位置继续：第 ${segmentIndex + 1} / ${totalSegments} 句`, 3500);
+      new Notice(t("notice.resumedPosition", { index: segmentIndex + 1, total: totalSegments }), 3500);
     };
+
+    this.registerEvent(
+      this.app.workspace.on("window-open", (_win, wnd) => {
+        applyHighlightVarsTo(wnd.document, this.pluginSettings);
+      })
+    );
 
     this.floatingPlayer = new FloatingPlayer(
       this.controller,
@@ -70,6 +83,9 @@ export default class ReadifyTtsPlugin extends Plugin {
       () => this.pluginSettings,
       () => this.saveSettings(),
       {
+        getMountDocument: () =>
+          this.app.workspace.getMostRecentLeaf()?.view.containerEl.ownerDocument ??
+          window.document,
         onExportAudio: () => void this.exportActiveDocumentAudio({ selectionOnly: false }),
         onCancelExport: () => this.cancelActiveExport(),
         onStartActiveDocument: () => void this.startReadingActiveDocument({ resumeSaved: true }),
@@ -87,7 +103,7 @@ export default class ReadifyTtsPlugin extends Plugin {
     );
 
     // Ribbon icon
-    this.addRibbonIcon("headphones", "TTS Reader：朗读当前文档 / 悬浮播放器", () => {
+    this.addRibbonIcon("headphones", t("ribbon.tooltip"), () => {
       const snap = this.controller.getSnapshot();
       if (snap.status === "playing" || snap.status === "paused") {
         this.floatingPlayer.toggle();
@@ -99,43 +115,43 @@ export default class ReadifyTtsPlugin extends Plugin {
     // Commands
     this.addCommand({
       id: "read-active-document",
-      name: "朗读当前文档（Markdown / PDF）",
+      name: t("cmd.readDoc"),
       callback: () => void this.startReadingActiveDocument({ resumeSaved: true }),
     });
 
     this.addCommand({
       id: "read-from-cursor",
-      name: "从当前光标 / 当前页开始朗读",
+      name: t("cmd.readFromCursor"),
       callback: () => void this.startReadingActiveDocument({ fromCursor: true }),
     });
 
     this.addCommand({
       id: "read-selection",
-      name: "朗读选中内容",
+      name: t("cmd.readSelection"),
       callback: () => void this.startReadingActiveDocument({ selectionOnly: true }),
     });
 
     this.addCommand({
       id: "export-document-audio",
-      name: "导出当前文档为音频文件（MP3 / WAV）",
+      name: t("cmd.exportDoc"),
       callback: () => void this.exportActiveDocumentAudio({ selectionOnly: false }),
     });
 
     this.addCommand({
       id: "export-selection-audio",
-      name: "导出选中内容为音频文件（MP3 / WAV）",
+      name: t("cmd.exportSelection"),
       callback: () => void this.exportActiveDocumentAudio({ selectionOnly: true }),
     });
 
     this.addCommand({
       id: "cancel-audio-export",
-      name: "取消正在进行的音频导出",
+      name: t("cmd.cancelExport"),
       callback: () => this.cancelActiveExport(),
     });
 
     this.addCommand({
       id: "toggle-play-pause",
-      name: "播放 / 暂停",
+      name: t("cmd.togglePlay"),
       callback: () => {
         const snap = this.controller.getSnapshot();
         if (snap.totalSegments === 0) {
@@ -148,63 +164,63 @@ export default class ReadifyTtsPlugin extends Plugin {
 
     this.addCommand({
       id: "stop-reading",
-      name: "停止朗读",
+      name: t("cmd.stop"),
       callback: () => this.controller.stop(true),
     });
 
     this.addCommand({
       id: "next-sentence",
-      name: "下一句",
+      name: t("cmd.next"),
       callback: () => void this.controller.next(),
     });
 
     this.addCommand({
       id: "prev-sentence",
-      name: "上一句",
+      name: t("cmd.prev"),
       callback: () => void this.controller.prev(),
     });
 
     this.addCommand({
       id: "seek-backward-10s",
-      name: "快退 10 秒 (-10s)",
+      name: t("cmd.seekBack"),
       callback: () => void this.controller.seekBy(-10),
     });
 
     this.addCommand({
       id: "seek-forward-10s",
-      name: "快进 10 秒 (+10s)",
+      name: t("cmd.seekFwd"),
       callback: () => void this.controller.seekBy(10),
     });
 
     this.addCommand({
       id: "speed-up",
-      name: "加快语速 (+0.25x)",
+      name: t("cmd.speedUp"),
       callback: () => {
         const next = Math.min(3.0, this.pluginSettings.playbackRate + 0.25);
         void this.controller.setRate(next);
-        new Notice(`语速：${next.toFixed(2)}x`);
+        new Notice(t("notice.rate", { rate: next.toFixed(2) }));
       },
     });
 
     this.addCommand({
       id: "speed-down",
-      name: "减慢语速 (-0.25x)",
+      name: t("cmd.speedDown"),
       callback: () => {
         const next = Math.max(0.5, this.pluginSettings.playbackRate - 0.25);
         void this.controller.setRate(next);
-        new Notice(`语速：${next.toFixed(2)}x`);
+        new Notice(t("notice.rate", { rate: next.toFixed(2) }));
       },
     });
 
     this.addCommand({
       id: "toggle-floating-player",
-      name: "显示 / 隐藏悬浮播放器",
+      name: t("cmd.togglePlayer"),
       callback: () => this.floatingPlayer.toggle(),
     });
 
     this.addCommand({
       id: "readify-login",
-      name: "网页一键登录 Readify 账号",
+      name: t("cmd.readifyLogin"),
       callback: () => this.openReadifyLoginModal(),
     });
 
@@ -215,26 +231,26 @@ export default class ReadifyTtsPlugin extends Plugin {
         if (hasSel) {
           menu.addItem((item) =>
             item
-              .setTitle("朗读选中内容")
+              .setTitle(t("menu.readSelection"))
               .setIcon("headphones")
               .onClick(() => void this.startReadingActiveDocument({ selectionOnly: true }))
           );
           menu.addItem((item) =>
             item
-              .setTitle("导出选中内容为音频")
+              .setTitle(t("menu.exportSelection"))
               .setIcon("download")
               .onClick(() => void this.exportActiveDocumentAudio({ selectionOnly: true }))
           );
         }
         menu.addItem((item) =>
           item
-            .setTitle("从光标处开始朗读")
+            .setTitle(t("menu.readFromCursor"))
             .setIcon("play")
             .onClick(() => void this.startReadingActiveDocument({ fromCursor: true }))
         );
         menu.addItem((item) =>
           item
-            .setTitle("导出当前文档为音频")
+            .setTitle(t("menu.exportDoc"))
             .setIcon("file-audio")
             .onClick(() => void this.exportActiveDocumentAudio({ selectionOnly: false }))
         );
@@ -256,6 +272,19 @@ export default class ReadifyTtsPlugin extends Plugin {
     this.audioDiskCache?.setEnabled(enabled);
   }
 
+  async pluginSettingsAssign(key: string, value: unknown): Promise<void> {
+    const holder = this.pluginSettings as unknown as Record<string, unknown>;
+    const parts = key.split(".");
+    let current: Record<string, unknown> = holder;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const next = current[parts[i]];
+      if (next === null || next === undefined || typeof next !== "object") return;
+      current = next as Record<string, unknown>;
+    }
+    current[parts[parts.length - 1]] = value;
+    await this.saveSettings();
+  }
+
   setAudioCacheMaxMb(maxMb: number): void {
     this.audioDiskCache?.setMaxBytes(Math.max(1, maxMb) * 1024 * 1024);
   }
@@ -275,7 +304,7 @@ export default class ReadifyTtsPlugin extends Plugin {
   }
 
   private getTargetLeaf(): WorkspaceLeaf | null {
-    const active = this.app.workspace.activeLeaf;
+    const active = this.app.workspace.getMostRecentLeaf();
     if (active && this.isReadableLeaf(active)) {
       this.lastReadableLeaf = active;
       return active;
@@ -318,12 +347,12 @@ export default class ReadifyTtsPlugin extends Plugin {
   }): Promise<void> {
     const leaf = this.getTargetLeaf();
     if (!leaf) {
-      new Notice("请先打开一篇 Markdown 笔记或 PDF 文档");
+      new Notice(t("notice.openDocFirst"));
       return;
     }
     const adapter = this.createAdapterForLeaf(leaf);
     if (!adapter) {
-      new Notice("当前视图暂不支持朗读");
+      new Notice(t("notice.viewUnsupported"));
       return;
     }
     if (this.pluginSettings.showFloatingPlayerOnStart) {
@@ -331,24 +360,24 @@ export default class ReadifyTtsPlugin extends Plugin {
     }
     const ok = await this.controller.startDocument(adapter, options);
     if (!ok) {
-      new Notice("当前文档或选区未提取到可朗读文本");
+      new Notice(t("notice.noReadableText"));
     }
   }
 
   async exportActiveDocumentAudio(options?: { selectionOnly?: boolean }): Promise<void> {
     if (this.activeExportAbort) {
-      new Notice("已有音频导出任务正在进行中，可运行「取消正在进行的音频导出」中止。");
+      new Notice(t("notice.exportInProgress"));
       return;
     }
 
     const leaf = this.getTargetLeaf();
     if (!leaf) {
-      new Notice("请先打开一篇 Markdown 笔记或 PDF 文档");
+      new Notice(t("notice.openDocFirst"));
       return;
     }
     const adapter = this.createAdapterForLeaf(leaf);
     if (!adapter) {
-      new Notice("当前视图暂不支持导出音频");
+      new Notice(t("notice.viewUnsupportedExport"));
       return;
     }
 
@@ -362,8 +391,8 @@ export default class ReadifyTtsPlugin extends Plugin {
     if (extracted.segments.length === 0) {
       new Notice(
         options?.selectionOnly
-          ? "请先选中要导出音频的文本"
-          : "当前文档未提取到可导出的朗读文本"
+          ? t("notice.selectFirst")
+          : t("notice.noExportText")
       );
       return;
     }
@@ -393,7 +422,7 @@ export default class ReadifyTtsPlugin extends Plugin {
         { voiceId, rate: 1.0 },
         ({ completed, total }) => {
           this.floatingPlayer.setExportState(true, completed, total);
-          progressNotice.setMessage(`正在导出音频（${completed} / ${total} 句）...`);
+          progressNotice.setMessage(t("notice.exportProgress", { completed, total }));
         },
         abortController.signal,
         2,
@@ -438,7 +467,7 @@ export default class ReadifyTtsPlugin extends Plugin {
     } catch (err) {
       progressNotice.hide();
       if (err instanceof DOMException && err.name === "AbortError") {
-        new Notice("已取消音频导出");
+        new Notice(t("notice.exportCancelled"));
       } else {
         new Notice(
           `音频导出失败：${err instanceof Error ? err.message : String(err)}`,
@@ -454,9 +483,9 @@ export default class ReadifyTtsPlugin extends Plugin {
   cancelActiveExport(): void {
     if (this.activeExportAbort) {
       this.activeExportAbort.abort();
-      new Notice("正在停止音频导出...");
+      new Notice(t("notice.stoppingExport"));
     } else {
-      new Notice("当前没有正在进行的音频导出任务");
+      new Notice(t("notice.noExportTask"));
     }
   }
 
@@ -476,20 +505,21 @@ export default class ReadifyTtsPlugin extends Plugin {
         await this.saveSettings();
       },
       mode
-    ).open();
+    ).open().catch(() => {
+      // login window failures are surfaced by the modal itself
+    });
   }
 
   applyHighlightCssVars(): void {
-    document.documentElement.style.setProperty(
-      "--readify-tts-sentence-bg",
-      this.pluginSettings.sentenceHighlightColor
-    );
-    document.documentElement.style.setProperty(
-      "--readify-tts-word-bg",
-      this.pluginSettings.wordHighlightColor
-    );
+    const docs = new Set<Document>();
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      docs.add(leaf.view.containerEl.ownerDocument);
+    });
+    docs.add(window.document);
+    for (const doc of docs) {
+      applyHighlightVarsTo(doc, this.pluginSettings);
+    }
   }
-
   async loadSettings(): Promise<void> {
     const loaded = (await this.loadData()) as Partial<ReadifyPluginSettings> | null;
     this.pluginSettings = {

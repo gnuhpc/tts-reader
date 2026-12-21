@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   ReadifyPluginSettings,
   SynthesizedChunk,
@@ -21,7 +22,7 @@ export const OPENAI_TTS_VOICES: VoiceOption[] = [
 
 export class OpenAiTtsProvider implements TtsProvider {
   readonly id = "openai" as const;
-  readonly name = "OpenAI 兼容 TTS (BYOK)";
+  readonly name = t("provider.openaiName");
 
   private getSettings: () => ReadifyPluginSettings;
 
@@ -48,7 +49,7 @@ export class OpenAiTtsProvider implements TtsProvider {
     const s = this.getSettings();
     const apiKey = s.openaiTtsApiKey.trim();
     if (!apiKey) {
-      throw new Error("请先在设置中配置 OpenAI TTS API Key");
+      throw new Error(t("provider.openaiNoKey"));
     }
     const baseUrl = (s.openaiTtsBaseUrl.trim() || "https://api.openai.com/v1").replace(/\/+$/, "");
     const resp = await httpRequest({

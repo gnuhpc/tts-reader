@@ -10,6 +10,10 @@ import {
 import { stripWavHeaderIfPresent, wrapPcmAsWav } from "./timingEstimator";
 import { createProxiedWebSocket, proxiedHttpsRequest } from "./wsProxy";
 import { httpRequest } from "./httpClient";
+import { strField } from "../util/strField";
+import { t } from "../i18n";
+import { rawDataToString } from "../util/wsData";
+import type { RawData } from "ws";
 
 export type ReadifyRegion = "domestic" | "overseas";
 
@@ -70,14 +74,14 @@ const READIFY_LEGACY_VOICE_IDS = new Set(["yuexiaohua", ""]);
 const READIFY_FALLBACK_VOICES: VoiceOption[] = [
   {
     id: READIFY_DEFAULT_VOICE_ID,
-    name: `${READIFY_DEFAULT_VOICE_NAME} (Readify 默认)`,
+    name: `${READIFY_DEFAULT_VOICE_NAME} (${t("provider.readifyFallbackVoice")})`,
     lang: "zh-CN",
     gender: "female",
     provider: "readify",
   },
   {
     id: "prompt_655b693976184ca0af014957bf09735c",
-    name: "George (Readify 默认)",
+    name: `George (${t("provider.readifyFallbackVoice")})`,
     lang: "en-US",
     gender: "male",
     provider: "readify",
@@ -337,7 +341,7 @@ function decodeReadifyAudioB64(b64: string): Uint8Array {
  */
 export class ReadifyProvider implements TtsProvider {
   readonly id = "readify" as const;
-  readonly name = "Readify AI (官方语音网关)";
+  readonly name = t("provider.readifyName");
 
   private getSettings: () => ReadifyPluginSettings;
   private onTokensUpdated: (accessToken: string, refreshToken?: string) => Promise<void>;
@@ -377,7 +381,7 @@ export class ReadifyProvider implements TtsProvider {
   async refreshUserToken(): Promise<string> {
     const s = this.getSettings();
     if (!s.readifyRefreshToken.trim()) {
-      throw new Error("未配置 Readify Refresh Token，请在设置中重新登录 Readify 账号");
+      throw new Error(t("provider.readifyNoRefresh"));
     }
     const resp = await httpRequest({
       url: `${this.getBaseUrl()}/api/users/tokens`,
@@ -388,7 +392,7 @@ export class ReadifyProvider implements TtsProvider {
       },
     });
     if (!resp.ok) {
-      throw new Error(`Readify Token 刷新失败 (HTTP ${resp.status})`);
+      throw new Error(t("provider.readifySpeechToken", { status: resp.status }));
     }
     const json = resp.json<{
       code?: number;
@@ -415,7 +419,7 @@ export class ReadifyProvider implements TtsProvider {
     const s = this.getSettings();
     const token = s.readifyAccessToken.trim();
     if (requireAuth && !token) {
-      throw new Error("请先在设置中登录你的 Readify 账号");
+      throw new Error(t("provider.readifyLoginFirst"));
     }
     const resp = await httpRequest({
       url: `${this.getBaseUrl()}${path}`,
@@ -438,7 +442,7 @@ export class ReadifyProvider implements TtsProvider {
     }
     if (json.code !== 0) {
       throw new Error(
-        `Readify API 错误 (${json.code}): ${json.msg || json.message || "请检查登录态"}`
+        t("provider.readifyApiError", { code: json.code ?? 0, msg: json.msg || json.message || t("provider.readifyCheckLogin") })
       );
     }
     return json.data as T;
@@ -447,7 +451,7 @@ export class ReadifyProvider implements TtsProvider {
   async listVoices(): Promise<VoiceOption[]> {
     const s = this.getSettings();
     const langPrefix = (s.readifyLang || "zh").toLowerCase();
-    let voices: VoiceOption[] = [];
+    const voices: VoiceOption[] = [];
 
     // The official voice catalog is publicly readable; a stale user token can
     // trigger 200000, so fall back to a fully anonymous catalog request.
@@ -477,18 +481,18 @@ export class ReadifyProvider implements TtsProvider {
           : [];
       for (const raw of list) {
         const v = raw as Record<string, unknown>;
-        const id = String(v.voiceEngine || v.voiceId || "");
+        const id = strField(v, "voiceEngine", "voiceId");
         if (!id) continue;
-        const gender = String(v.gender || "").toLowerCase();
+        const gender = strField(v, "gender").toLowerCase();
         voices.push({
           id,
-          name: String(v.name || id),
-          lang: String(v.lang || v.language || "zh"),
+          name: strField(v, "name") || id,
+          lang: strField(v, "lang", "language") || "zh",
           gender: gender === "male" ? "male" : gender === "female" ? "female" : "neutral",
           provider: "readify",
-          description: v.voiceStyle ? String(v.voiceStyle) : undefined,
+          description: strField(v, "voiceStyle") || undefined,
           tags: [
-            ...(v.isRecommend ? ["推荐"] : []),
+            ...(v.isRecommend ? [t("provider.readifyTagRecommend")] : []),
             ...(Array.isArray(v.sceneTags) && v.sceneTags.length
               ? [String((v.sceneTags[0] as { name?: string })?.name ?? "")]
               : []),
@@ -514,13 +518,13 @@ export class ReadifyProvider implements TtsProvider {
             : [];
         for (const raw of list) {
           const v = raw as Record<string, unknown>;
-          const rawId = String(v.voiceEngine || v.voiceId || v.id || "");
+          const rawId = strField(v, "voiceEngine", "voiceId", "id");
           if (!rawId) continue;
           const id = rawId.startsWith("xclone_") ? rawId : `xclone_readin_${rawId}`;
           voices.unshift({
             id,
-            name: `${String(v.name || rawId)} (我的克隆)`,
-            lang: String(v.lang || "zh"),
+            name: t("provider.readifyMyClone", { name: strField(v, "name") || rawId }),
+            lang: strField(v, "lang") || "zh",
             provider: "readify",
             isCloned: true,
           });
@@ -535,7 +539,7 @@ export class ReadifyProvider implements TtsProvider {
     // User-language voices first, recommended within each language group.
     const score = (v: VoiceOption): number =>
       (v.lang.toLowerCase().startsWith(langPrefix) ? 2 : 0) +
-      (v.tags?.includes("推荐") ? 1 : 0);
+      (v.tags?.includes(t("provider.readifyTagRecommend")) ? 1 : 0);
     return [...voices].sort((a, b) => score(b) - score(a));
   }
 
@@ -584,7 +588,7 @@ export class ReadifyProvider implements TtsProvider {
     const parseToken = (text: string): string => {
       const json = JSON.parse(text) as { code?: number; msg?: string; data?: string };
       if (json.code !== 10000 || !json.data) {
-        throw new Error(`Speech Token 获取失败: ${json.msg || json.code}`);
+        throw new Error(t("provider.readifyTokenFailed", { msg: json.msg ?? json.code ?? "unknown" }));
       }
       return `speech-auth-v2 ${json.data}`;
     };
@@ -644,7 +648,7 @@ export class ReadifyProvider implements TtsProvider {
       }
     }
     throw new Error(
-      `Readify 语音网关不可达（已按双线路依次尝试国内/海外）：\n${errors.join("\n")}`
+      t("provider.readifyGatewayUnreachable", { errors: errors.join("\n") })
     );
   }
 
@@ -680,7 +684,7 @@ export class ReadifyProvider implements TtsProvider {
       let settled = false;
 
       const timer = window.setTimeout(() => {
-        finishErr(new Error(`Readify WebSocket TTS timeout (${SPEECH_WS_TIMEOUT_MS / 1000}s)`));
+        finishErr(new Error(t("provider.readifyWsTimeout", { seconds: SPEECH_WS_TIMEOUT_MS / 1000 })));
       }, SPEECH_WS_TIMEOUT_MS);
 
       const cleanup = () => {
@@ -708,7 +712,7 @@ export class ReadifyProvider implements TtsProvider {
         cleanup();
         const totalBytes = assembler.pcmBytes;
         if (totalBytes === 0) {
-          reject(new Error("Readify TTS returned empty audio stream"));
+          reject(new Error(t("provider.readifyEmptyAudio")));
           return;
         }
         const durationMs = totalBytes / PCM_BYTES_PER_MS;
@@ -727,15 +731,13 @@ export class ReadifyProvider implements TtsProvider {
         ws.send(JSON.stringify(payload));
       });
 
-      ws.on("message", (raw) => {
+      ws.on("message", (raw: RawData) => {
         try {
-          const msg = JSON.parse(raw.toString()) as ReadifyWsResponse;
+          const msg = JSON.parse(rawDataToString(raw)) as ReadifyWsResponse;
           if (msg.code !== 10000) {
             // Auth/token failures invalidate the cached session for the next call.
             this.invalidateSpeechSession();
-            finishErr(
-              new Error(`Readify TTS API error ${msg.code}: ${msg.msg || "unknown"}`)
-            );
+            finishErr(new Error(t("provider.readifyApiErr", { code: msg.code ?? 0, msg: msg.msg || "unknown" })));
             return;
           }
           const d = msg.data ?? {};
@@ -766,7 +768,7 @@ export class ReadifyProvider implements TtsProvider {
             assembler.commitSentence(text);
             finishOk();
           } else {
-            finishErr(new Error("Readify WebSocket closed before audio finished"));
+            finishErr(new Error(t("provider.readifyClosedEarly")));
           }
         }
       });
@@ -776,7 +778,7 @@ export class ReadifyProvider implements TtsProvider {
   async testConnection(): Promise<{ ok: boolean; message: string }> {
     try {
       const voices = await this.listVoices();
-      const res = await this.synthesize("测试 Readify 语音合成。", {
+      const res = await this.synthesize(t("provider.readifyTestText"), {
         voiceId: normalizeReadifyVoiceId(this.getSettings().readifyVoiceId),
       });
       return {

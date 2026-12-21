@@ -21,6 +21,7 @@ import {
 import { AudioEngine } from "../src/player/AudioEngine";
 import { parseProxyFromArgv, parseScutilProxyOutput } from "../src/tts/wsProxy";
 import { deriveVoiceButtonLabel } from "../src/ui/voiceLabel";
+import { setUiLang } from "../src/i18n";
 import {
   buildReadifyLoginUrl,
   normalizeReadifyAuthMessage,
@@ -258,6 +259,7 @@ describe("wsProxy helpers", () => {
 
 describe("voiceLabel fallback derivation", () => {
   it("maps opaque Readify engine ids to stable labels instead of mid-hash slices", () => {
+    setUiLang("zh");
     expect(
       deriveVoiceButtonLabel("xclone_readin_7200a28bd3e34f9084d4fd182ce83685", "readify")
     ).toBe("克隆音色");
@@ -268,6 +270,7 @@ describe("voiceLabel fallback derivation", () => {
   });
 
   it("keeps the Edge Neural id convention readable", () => {
+    setUiLang("en");
     expect(deriveVoiceButtonLabel("zh-CN-XiaoxiaoNeural", "edge")).toBe("Xiaoxiao");
     expect(deriveVoiceButtonLabel("en-US-GuyNeural", "edge")).toBe("Guy");
   });

@@ -1,5 +1,6 @@
 import { SpeechSegment, SynthesizedChunk, SynthesizeOptions, TtsProvider } from "../types";
 import { stripWavHeaderIfPresent, wrapPcmAsWav } from "../tts/timingEstimator";
+import { t } from "../i18n";
 
 export interface ExportProgress {
   completed: number;
@@ -105,7 +106,7 @@ export function mergeAudioChunks(
 ): { audioData: ArrayBuffer; extension: "mp3" | "wav"; mimeType: string } {
   const nonEmpty = chunks.filter((c) => c.audioData.byteLength > 0);
   if (nonEmpty.length === 0) {
-    throw new Error("未合成到任何音频数据");
+    throw new Error(t("exporter.noAudio"));
   }
 
   const firstBytes = new Uint8Array(nonEmpty[0].audioData);
@@ -178,11 +179,11 @@ export async function exportSegmentsToAudio(
 ): Promise<ExportAudioResult> {
   if (provider.id === "webspeech") {
     throw new Error(
-      "系统离线语音（Web Speech）不支持直接导出音频文件，请切换至 Edge Neural TTS、Readify AI、OpenAI 或阿里云百炼引擎后再导出。"
+      t("exporter.webspeechUnsupported")
     );
   }
   if (segments.length === 0) {
-    throw new Error("没有可导出的朗读文本");
+    throw new Error(t("exporter.noText"));
   }
 
   const results = new Array<{ audioData: ArrayBuffer; mimeType: string }>(
@@ -195,7 +196,7 @@ export async function exportSegmentsToAudio(
   const worker = async () => {
     while (nextIdx < segments.length) {
       if (signal?.aborted) {
-        throw new DOMException("导出已取消", "AbortError");
+        throw new DOMException(t("exporter.cancelled"), "AbortError");
       }
       const idx = nextIdx++;
       const seg = segments[idx];

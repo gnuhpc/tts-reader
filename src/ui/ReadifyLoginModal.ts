@@ -1,4 +1,6 @@
 import fs from "fs";
+import { strField } from "../util/strField";
+import { t } from "../i18n";
 import os from "os";
 import path from "path";
 import { App, Notice } from "obsidian";
@@ -50,20 +52,18 @@ interface ElectronRemoteLike {
   getCurrentWindow?: () => unknown;
 }
 
-function getElectronRemote(): ElectronRemoteLike | null {
+async function getElectronRemote(): Promise<ElectronRemoteLike | null> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires -- electron is external and only present in the Obsidian desktop runtime
-    const electron = require("electron") as { remote?: ElectronRemoteLike };
+    const electron = (await import("electron")) as { remote?: ElectronRemoteLike };
     if (electron?.remote?.BrowserWindow) return electron.remote;
   } catch {
-    // ignore
+    // electron only resolves inside the Obsidian desktop runtime
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires -- @electron/remote is external and only present in the Obsidian desktop runtime
-    const remote = require("@electron/remote") as ElectronRemoteLike;
+    const remote = (await import("@electron/remote")) as unknown as ElectronRemoteLike;
     if (remote?.BrowserWindow) return remote;
   } catch {
-    // ignore
+    // @electron/remote only resolves inside the Obsidian desktop runtime
   }
   return null;
 }
@@ -94,12 +94,12 @@ export function extractAuthFromStorageSnapshot(
   const plainRefresh = (entries.refreshToken || "").trim();
   if (plainAccess && !plainAccess.startsWith("{")) {
     let userId = "";
-    let userName = "Readify 用户";
+    let userName = t("provider.defaultUser");
     if (entries.user) {
       try {
         const u = JSON.parse(entries.user) as Record<string, unknown>;
-        userId = String(u.userId || u.id || "");
-        userName = String(u.nickname || u.name || u.email || userName);
+        userId = strField(u, "userId", "id");
+        userName = strField(u, "nickname", "name", "email") || userName;
       } catch {
         // ignore
       }
@@ -122,18 +122,15 @@ export function extractAuthFromStorageSnapshot(
         (parsed.user as Record<string, unknown> | undefined) ??
         (parsed.state as Record<string, unknown> | undefined) ??
         parsed;
-      const accessToken = String(
-        candidate.accessToken || candidate.userToken || ""
-      ).trim();
+      const accessToken = strField(candidate, "accessToken", "userToken").trim();
       const isGuest = Boolean(candidate.isGuest);
       if (accessToken && !isGuest) {
         return {
-          userId: String(candidate.userId || candidate.id || ""),
-          userName: String(
-            candidate.name || candidate.nickname || candidate.email || "Readify 用户"
-          ),
+          userId: strField(candidate, "userId", "id"),
+          userName:
+            strField(candidate, "name", "nickname", "email") || t("provider.defaultUser"),
           accessToken,
-          refreshToken: String(candidate.refreshToken || ""),
+          refreshToken: strField(candidate, "refreshToken"),
           isGuest: false,
         };
       }
@@ -220,8 +217,8 @@ export class ReadifyLoginModal {
     this.mode = mode;
   }
 
-  open(): void {
-    const remote = getElectronRemote();
+  async open(): Promise<void> {
+    const remote = await getElectronRemote();
     const startUrl =
       this.mode === "wechat"
         ? buildReadifyWechatQrUrl(this.baseUrl)
@@ -229,7 +226,7 @@ export class ReadifyLoginModal {
 
     if (!remote?.BrowserWindow) {
       new Notice(
-        "当前 Obsidian 环境无法打开内置登录窗口，请先在浏览器登录 Readify 后于高级选项中填写 Token。",
+        t("login.cannotOpen"),
         6000
       );
       window.open(startUrl, "_blank");
@@ -245,7 +242,7 @@ export class ReadifyLoginModal {
       width: this.mode === "wechat" ? 640 : 960,
       height: 700,
       show: false,
-      title: this.mode === "wechat" ? "微信扫码登录 Readify" : "登录 Readify 账号",
+      title: this.mode === "wechat" ? t("login.titleWechat") : t("login.titleDefault"),
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
@@ -290,7 +287,7 @@ export class ReadifyLoginModal {
       }
       window.setTimeout(() => {
         void this.onAuthSuccess(auth).then(() => {
-          new Notice(`已登录 Readify：${auth.userName}`);
+          new Notice(t("notice.readifyLoggedIn", { name: auth.userName }));
         });
       }, 120);
     };
@@ -350,8 +347,8 @@ export class ReadifyLoginModal {
         if (!win.isDestroyed()) {
           win.setTitle(
             this.mode === "wechat"
-              ? "微信扫码登录 Readify（扫码成功后自动同步）"
-              : "登录 Readify 账号（登录成功后自动同步）"
+              ? t("login.wechatHint")
+              : t("login.defaultHint")
           );
           win.show();
         }
@@ -423,7 +420,7 @@ export class ReadifyLoginModal {
             if (refresh.trim() || this.redirectedToSync) {
               completeAuth({
                 userId: "",
-                userName: "Readify 已登录账号",
+                userName: t("login.syncedAccount"),
                 accessToken: token.trim(),
                 refreshToken: refresh.trim(),
                 isGuest: false,

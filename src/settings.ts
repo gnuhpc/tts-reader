@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: ReadifyPluginSettings = {
   wordHighlightColor: "rgba(255, 106, 0, 0.36)",
   prefetchCount: 2,
   rememberPosition: true,
+  uiLanguage: "auto",
   showFloatingPlayerOnStart: true,
   floatingPlayerCollapsed: false,
   floatingPlayerX: -1,

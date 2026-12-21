@@ -62,7 +62,7 @@ export class ReadingViewAdapter implements DocumentAdapter {
 
     const parts: string[] = [];
     let offset = 0;
-    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+    const walker = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
@@ -149,7 +149,7 @@ export class ReadingViewAdapter implements DocumentAdapter {
     if (!startEntry || !endEntry || endEntry.end <= startEntry.start) return null;
 
     try {
-      const range = document.createRange();
+      const range = startEntry.node.ownerDocument.createRange();
       const sOff = Math.max(
         0,
         Math.min(start - startEntry.start, startEntry.node.textContent?.length ?? 0)
@@ -173,7 +173,7 @@ export class ReadingViewAdapter implements DocumentAdapter {
     if (!scrollHost) return;
 
     if (!this.overlayEl || !this.overlayEl.isConnected) {
-      this.overlayEl = document.createElement("div");
+      this.overlayEl = createDiv();
       this.overlayEl.className = "readify-tts-dom-overlay";
       scrollHost.style.position = scrollHost.style.position || "relative";
       scrollHost.appendChild(this.overlayEl);
@@ -190,7 +190,7 @@ export class ReadingViewAdapter implements DocumentAdapter {
       for (let i = 0; i < rects.length; i++) {
         const r = rects[i];
         if (r.width <= 0 || r.height <= 0) continue;
-        const box = document.createElement("div");
+        const box = createDiv();
         box.className = cls;
         box.style.left = `${r.left - hostRect.left + scrollLeft}px`;
         box.style.top = `${r.top - hostRect.top + scrollTop}px`;

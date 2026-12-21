@@ -59,7 +59,7 @@ export function normalizeReadifyAuthMessage(
       type: "syncUserInfo",
       auth: {
         userId: String(u.userId || u.id || ""),
-        userName: String(u.name || u.nickname || u.email || "Readify 用户"),
+        userName: String(u.name || u.nickname || u.email || ""),
         accessToken,
         refreshToken: String(u.refreshToken || ""),
         isGuest: Boolean(u.isGuest),
@@ -72,7 +72,7 @@ export function normalizeReadifyAuthMessage(
       type: "syncUserInfo",
       auth: {
         userId: String(d.userId),
-        userName: String(d.name || "Readify 用户"),
+        userName: String(d.name || ""),
         accessToken: String(d.token),
         refreshToken: String(d.refreshToken || ""),
         isGuest: false,

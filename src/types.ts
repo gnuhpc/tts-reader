@@ -135,6 +135,7 @@ export interface ReadifyPluginSettings {
   wordHighlightColor: string;
   prefetchCount: number;
   rememberPosition: boolean;
+  uiLanguage: "auto" | "zh" | "en";
   showFloatingPlayerOnStart: boolean;
   floatingPlayerCollapsed: boolean;
   floatingPlayerX: number;

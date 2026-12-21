@@ -1,10 +1,15 @@
-# TTS Reader for Obsidian (`tts-reader`)
+# TTS Reader for Obsidian
 
-A multi-engine text-to-speech reader for Obsidian. It reads Markdown notes and PDFs aloud with real-time sentence/word highlighting, a draggable floating player, lossless speed control, per-document resume, a 200 MB synthesized-audio disk cache, and MP3/WAV export. Markdown syntax is deeply cleaned before speaking, so frontmatter, tags, wiki-links, code blocks and callout markers are never read out loud.
+A multi-engine **text-to-speech** reader for Obsidian. It reads Markdown notes and PDFs aloud with real-time sentence/word highlighting, a draggable floating player, lossless speed control, per-document resume, a 200 MB synthesized-audio disk cache, and MP3/WAV export. Markdown syntax is deeply cleaned before speaking, so frontmatter, tags, wiki-links, code blocks and callout markers are never read out loud.
+
+> 🎉 Available in the [Obsidian Community Plugin Directory](https://obsidian.md/plugins) — install it directly from Obsidian's built-in community plugin browser (search "TTS Reader").
+
+[中文说明在下方](#中文说明)
 
 ## Features
 
 - **Five pluggable TTS backends**: Edge Neural TTS (free, word-level timestamps), Readify AI speech gateway (300+ voices, no login required), any OpenAI-compatible endpoint, Alibaba DashScope, and the built-in Web Speech engine as an offline fallback.
+- **Bilingual UI (English / 中文)**: follows your Obsidian interface language by default, switchable in settings.
 - **Follow-along highlighting in every view**: CodeMirror 6 decorations in live preview, zero-DOM `CSS.highlights` in reading view, and a non-destructive overlay for PDFs.
 - **Per-document reading position memory**: pause, restart Obsidian, or stop — playback resumes from the exact within-sentence offset, remapped intelligently if the note was edited.
 - **Audio disk cache (default 200 MB, LRU)**: segments synthesized while reading are reused verbatim when exporting, and survive restarts.
@@ -12,7 +17,25 @@ A multi-engine text-to-speech reader for Obsidian. It reads Markdown notes and P
 
 ## Installation
 
-Install from the Obsidian community plugin browser (search "TTS Reader"), or via **BRAT**: add the beta plugin `gnuhpc/tts-reader`. Manual installation: download `main.js`, `manifest.json`, `styles.css` from the [latest release](https://github.com/gnuhpc/tts-reader/releases) into `.obsidian/plugins/tts-reader/` and enable it.
+### From the community plugin browser (recommended)
+
+Open Obsidian → Settings → Community plugins → Browse → search **"TTS Reader"** → Install → Enable.
+
+### Via BRAT (beta channel)
+
+Add the beta plugin `gnuhpc/tts-reader` in [BRAT](https://github.com/TfTHacker/obsidian42-brat).
+
+### Manual
+
+Download `main.js`, `manifest.json`, `styles.css` from the [latest release](https://github.com/gnuhpc/tts-reader/releases) into `.obsidian/plugins/tts-reader/` and enable the plugin.
+
+## Quick start
+
+1. Click the 🎧 ribbon icon (or the floating player's play button) to start reading the active note.
+2. The default engine is **Edge Neural TTS** — free, with word-level highlighting, works out of the box.
+3. Want more voices? Open the floating player's voice panel and switch to the **Readify** tab (300+ voices, no login), or bring your own OpenAI-compatible / DashScope endpoint in settings.
+4. Pause anywhere — even close Obsidian — and press play again later: reading resumes exactly where you left off.
+5. Export the whole note (or a selection) to MP3/WAV from the floating player's download button; already-synthesized segments are reused from cache.
 
 ## Network & Privacy
 
@@ -26,16 +49,16 @@ Install from the Obsidian community plugin browser (search "TTS Reader"), or via
 
 ```bash
 npm ci
-npm run check   # typecheck + tests + production build
+npm run check   # lint + typecheck + tests + production build
 ```
 
-MIT licensed. Requires desktop Obsidian (Node APIs are used for caching and proxy-capable networking).
+MIT licensed. Requires desktop Obsidian 1.13.0+ (Node APIs are used for caching and proxy-capable networking).
 
 ---
 
 # 中文说明
 
-为 Obsidian 打造的多引擎 AI 朗读、实时高亮跟随与音频导出插件：深度清洗 Markdown 语法（绝不把语法读出声）、句/词双层高亮、可拖拽悬浮播放器、可插拔 TTS 引擎（Edge / Readify / OpenAI / 百炼 / 系统语音）、逐文档进度记忆、200MB 音频磁盘缓存与 MP3/WAV 无损导出。
+为 Obsidian 打造的多引擎 AI 朗读、实时高亮跟随与音频导出插件（界面中英双语，默认跟随 Obsidian 语言）：深度清洗 Markdown 语法（绝不把语法读出声）、句/词双层高亮、可拖拽悬浮播放器、可插拔 TTS 引擎（Edge / Readify / OpenAI / 百炼 / 系统语音）、逐文档进度记忆、200MB 音频磁盘缓存与 MP3/WAV 无损导出。已上架 [Obsidian 官方社区插件目录](https://obsidian.md/plugins)，在 Obsidian「设置 → 第三方插件 → 浏览」中搜索 **TTS Reader** 即可安装。
 
 ## 核心能力
 
@@ -58,38 +81,25 @@ MIT licensed. Requires desktop Obsidian (Node APIs are used for caching and prox
 
 ## 安装
 
-### 方式一：BRAT 安装（推荐，可自动跟进新版本）
+### 方式一：官方社区插件目录（推荐）
 
-1. 在 Obsidian「设置 → 第三方插件」中搜索安装并启用 **BRAT**（Beta Reviewers Auto-update Tester）；
-2. 打开 BRAT 的设置面板，点击 **Add Beta plugin**，填入：
+Obsidian「设置 → 第三方插件 → 浏览」→ 搜索 **TTS Reader** → 安装并启用。
 
-   ```
-   gnuhpc/tts-reader
-   ```
+### 方式二：BRAT（Beta 渠道）
 
-3. 回到 Obsidian「第三方插件」列表，启用 **TTS Reader** 即可使用；
-4. 之后每次新版本 Release 发布，BRAT 会在 Obsidian 启动时自动更新（也可在 BRAT 设置中点击 **Check for updates to beta plugins** 手动触发）。
+在 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 中 Add Beta plugin，填入 `gnuhpc/tts-reader`。
 
-### 方式二：手动安装
+### 方式三：手动安装
 
-1. 从 [Releases](https://github.com/gnuhpc/tts-reader/releases) 最新版本下载 `main.js`、`manifest.json`、`styles.css` 三个文件；
-2. 在你的 Vault 中创建 `.obsidian/plugins/tts-reader/` 目录并放入上述文件；
-3. 在 Obsidian「设置 → 第三方插件」中启用 **TTS Reader**。
+从 [Releases](https://github.com/gnuhpc/tts-reader/releases) 最新版本下载 `main.js`、`manifest.json`、`styles.css` 三个文件，放入 `.obsidian/plugins/tts-reader/` 后在第三方插件中启用。
 
-### 从源码构建
+## 网络与隐私
 
-```bash
-npm install
-npm run build     # tsc 类型检查 + esbuild 产物
-npm test          # vitest 单元测试
-```
-
-## 快速上手
-
-1. 启用插件后点击悬浮播放器的「音色」按钮；
-2. 默认引擎为 **Edge Neural TTS**（免费，词级高亮开箱可用）；
-3. 想用 Readify 官方音色：在音色面板切换到 **Readify** 标签即可，无需登录；如需个人克隆音色，在「设置 → 3. Readify AI」一键登录；
-4. 打开任意 Markdown 笔记或 PDF，点击播放，句/词高亮自动跟随；悬浮播放器支持倍速、跳句与导出音频。
+- 插件只朗读你主动播放的文档内容，不枚举 Vault，只写入自己的缓存目录与你配置的导出目录；
+- **Edge Neural TTS** 将分段文本发送至微软公共 Edge TTS 端点合成，无需账号；
+- **Readify AI 网关** 将分段文本发送至 Readify 官方语音服务（使用官方客户端公共凭证，不绑定用户；可在设置中替换为你持有的授权凭证）；可选网页登录仅用于同步个人克隆音色，令牌只存本地 `data.json`；
+- **OpenAI 兼容 / 百炼** 引擎将文本发送至你配置的端点，API Key 只保存在本地；
+- 无遥测、无广告、无自更新代码；macOS 上可能通过只读的 `scutil --proxy` 检测系统代理以让合成流量走代理。
 
 ## TTS 引擎说明
 
@@ -103,11 +113,9 @@ npm test          # vitest 单元测试
 
 ## 开发
 
-- `npm run dev` / `npm run build`：esbuild 开发与生产构建；
-- `npm test`：31 项单元测试；
-- `scripts/e2e-readify.ts`：Readify 网关实网端到端自检（可选运行）；
-- `npm run deploy:vault`：构建产物部署到本地 Obsidian Vault（可用 `OBSIDIAN_VAULT_PLUGINS_DIR` 覆盖路径）。
+```bash
+npm ci
+npm run check   # lint + 类型检查 + 测试 + 生产构建
+```
 
-## License
-
-[MIT](LICENSE)
+MIT 许可。需要桌面版 Obsidian 1.13.0+（缓存与代理网络使用 Node API）。

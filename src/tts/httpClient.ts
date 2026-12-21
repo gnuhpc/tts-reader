@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export interface HttpResponse {
   status: number;
   ok: boolean;
@@ -31,15 +33,14 @@ interface ObsidianRequestUrlFn {
   }>;
 }
 
-function getObsidianRequestUrl(): ObsidianRequestUrlFn | null {
+async function getObsidianRequestUrl(): Promise<ObsidianRequestUrlFn | null> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires -- obsidian only resolves inside the Obsidian runtime; keep the lazy require with a Node fetch fallback
-    const obs = require("obsidian") as { requestUrl?: ObsidianRequestUrlFn };
+    const obs = (await import("obsidian")) as { requestUrl?: ObsidianRequestUrlFn };
     if (typeof obs?.requestUrl === "function") {
       return obs.requestUrl;
     }
   } catch {
-    // Outside Obsidian runtime (e.g., Vitest / Node CLI)
+    // Outside Obsidian runtime (e.g., Vitest / Node CLI): falls back to fetch
   }
   return null;
 }
@@ -54,7 +55,7 @@ export async function httpRequest(options: HttpRequestOptions): Promise<HttpResp
     throw new DOMException("Aborted", "AbortError");
   }
 
-  const reqUrl = getObsidianRequestUrl();
+  const reqUrl = await getObsidianRequestUrl();
   if (reqUrl) {
     const res = await reqUrl({
       url: options.url,
@@ -83,7 +84,11 @@ export async function httpRequest(options: HttpRequestOptions): Promise<HttpResp
     };
   }
 
-  const resp = await fetch(options.url, {
+  const nodeFetch = typeof window !== "undefined" ? window.fetch.bind(window) : undefined;
+  if (!nodeFetch) {
+    throw new Error(t("provider.httpNoChannel"));
+  }
+  const resp = await nodeFetch(options.url, {
     method: options.method || "GET",
     headers: options.headers,
     body: options.body,
