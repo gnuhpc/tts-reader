@@ -130,13 +130,12 @@ export class ReadifySettingTab extends PluginSettingTab {
             desc: t("settings.provider.desc"),
             control: { type: "dropdown", key: "providerId", options: providerOptions() },
           },
-          {
-            name: t("settings.testEngine.name"),
-            desc: t("settings.testEngine.desc"),
-            action: () => {
-              void this.runEngineTest(this.plugin.pluginSettings.providerId);
-            },
-          },
+          this.actionButton(
+            t("settings.testEngine.name"),
+            t("settings.testEngine.desc"),
+            t("settings.testEngine.name"),
+            () => void this.runEngineTest(this.plugin.pluginSettings.providerId)
+          ),
           {
             name: t("settings.rate.name"),
             desc: t("settings.rate.desc"),
@@ -209,19 +208,36 @@ export class ReadifySettingTab extends PluginSettingTab {
             name: t("settings.readifyWebLogin.name"),
             desc: t("settings.readifyWebLogin.desc"),
             visible: () => this.plugin.pluginSettings.readifyRegion !== "domestic",
-            action: () => this.openReadifyLogin("default"),
+            render: (setting: Setting) => {
+              setting.addButton((btn) => {
+                if (this.plugin.pluginSettings.readifyRegion !== "domestic") btn.setCta();
+                btn.setButtonText(t("settings.readifyWebLogin.name"))
+                  .onClick(() => this.openReadifyLogin("default"));
+              });
+            },
           },
           {
             name: t("settings.readifyWechatLogin.name"),
             desc: t("settings.readifyWechatLogin.desc"),
             visible: () => this.plugin.pluginSettings.readifyRegion === "domestic",
-            action: () => this.openReadifyLogin("wechat"),
+            render: (setting: Setting) => {
+              setting.addButton((btn) => {
+                if (this.plugin.pluginSettings.readifyRegion === "domestic") btn.setCta();
+                btn.setButtonText(t("settings.readifyWechatLogin.name"))
+                  .onClick(() => this.openReadifyLogin("wechat"));
+              });
+            },
           },
           {
             name: t("settings.readifyLogout.name"),
             desc: t("settings.readifyLogout.desc"),
             visible: () => this.plugin.pluginSettings.readifyAccessToken.trim().length > 0,
-            action: () => void this.readifyLogout(),
+            render: (setting: Setting) => {
+              setting.addButton((btn) =>
+                btn.setButtonText(t("settings.readifyLogout.name"))
+                  .onClick(() => void this.readifyLogout())
+              );
+            },
           },
           {
             name: t("settings.readifyRegion.name"),
@@ -281,11 +297,12 @@ export class ReadifySettingTab extends PluginSettingTab {
             "sk-...",
             "openaiTtsApiKey"
           ),
-          {
-            name: t("settings.openaiTest.name"),
-            desc: t("settings.openaiTest.desc"),
-            action: () => void this.runEngineTest("openai"),
-          },
+          this.actionButton(
+            t("settings.openaiTest.name"),
+            t("settings.openaiTest.desc"),
+            t("settings.openaiTest.name"),
+            () => void this.runEngineTest("openai")
+          ),
           {
             name: t("settings.openaiModel.name"),
             desc: t("settings.openaiModel.desc"),
@@ -322,11 +339,12 @@ export class ReadifySettingTab extends PluginSettingTab {
             "sk-...",
             "dashscopeApiKey"
           ),
-          {
-            name: t("settings.dashscopeTest.name"),
-            desc: t("settings.dashscopeTest.desc"),
-            action: () => void this.runEngineTest("dashscope"),
-          },
+          this.actionButton(
+            t("settings.dashscopeTest.name"),
+            t("settings.dashscopeTest.desc"),
+            t("settings.dashscopeTest.name"),
+            () => void this.runEngineTest("dashscope")
+          ),
           {
             name: t("settings.dashscopeModel.name"),
             desc: t("settings.dashscopeModel.desc"),
@@ -396,14 +414,35 @@ export class ReadifySettingTab extends PluginSettingTab {
             desc: t("settings.cacheMaxMb.desc"),
             control: { type: "number", key: "audioCacheMaxMb", min: 1, max: 20480 },
           },
-          {
-            name: t("settings.cacheClear.name"),
-            desc: t("settings.cacheClear.desc"),
-            action: () => void this.clearAudioCache(),
-          },
+          this.actionButton(
+            t("settings.cacheClear.name"),
+            t("settings.cacheClear.desc"),
+            t("settings.cacheClear.name"),
+            () => void this.clearAudioCache()
+          ),
         ],
       },
     ];
+  }
+
+
+  private actionButton(
+    name: string,
+    desc: string,
+    buttonText: string,
+    onClick: () => void,
+    cta = false
+  ): SettingDefinition {
+    return {
+      name,
+      desc,
+      render: (setting: Setting) => {
+        setting.addButton((btn) => {
+          if (cta) btn.setCta();
+          btn.setButtonText(buttonText).onClick(() => onClick());
+        });
+      },
+    };
   }
 
   private readifyLoginStatusDesc(): string {

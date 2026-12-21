@@ -22,6 +22,7 @@ interface ElectronWebContentsLike {
   executeJavaScript(code: string): Promise<unknown>;
   on(event: string, listener: (...args: unknown[]) => void): void;
   removeAllListeners?: (event?: string) => void;
+  setWindowOpenHandler?: (handler: (details: { url: string }) => { action: "deny" | "allow" | { overrideBrowserWindowUrl?: string } }) => void;
   getURL?: () => string;
   session: {
     webRequest: {
@@ -206,6 +207,18 @@ export class ReadifyLoginModal {
     } catch {
       // ignore if unsupported
     }
+    try {
+      win.webContents.setWindowOpenHandler?.(({ url }: { url: string }) => {
+        try {
+          if (/^https?:/i.test(url)) void win.loadURL(url);
+        } catch {
+          // ignore
+        }
+        return { action: "deny" };
+      });
+    } catch {
+      // ignore if unsupported
+    }
 
     const apiUrls = [
       "https://app.readifyai.com/api/*",
@@ -325,6 +338,7 @@ export class ReadifyLoginModal {
       cleanupSessionHook();
     });
 
+    win.webContents.on("dom-ready", inspectPageAndBridge);
     win.webContents.on("did-finish-load", inspectPageAndBridge);
     win.webContents.on("did-navigate", inspectPageAndBridge);
     win.webContents.on("did-navigate-in-page", inspectPageAndBridge);
