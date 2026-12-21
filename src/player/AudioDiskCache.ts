@@ -59,7 +59,7 @@ export class AudioDiskCache {
   private maxBytes: number;
   private initPromise: Promise<void> | null = null;
   private writing = new Set<string>();
-  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private persistTimer: number | null = null;
   private disposed = false;
 
   constructor(opts: AudioDiskCacheOptions) {
@@ -166,7 +166,7 @@ export class AudioDiskCache {
       const audioData = buf.buffer.slice(
         buf.byteOffset,
         buf.byteOffset + buf.byteLength
-      ) as ArrayBuffer;
+      );
       return {
         audioData,
         mimeType: meta.mimeType,
@@ -236,11 +236,10 @@ export class AudioDiskCache {
 
   private schedulePersist(): void {
     if (this.persistTimer || this.disposed) return;
-    this.persistTimer = setTimeout(() => {
+    this.persistTimer = window.setTimeout(() => {
       this.persistTimer = null;
       void this.persist();
     }, PERSIST_DEBOUNCE_MS);
-    if (typeof this.persistTimer.unref === "function") this.persistTimer.unref();
   }
 
   private async persist(): Promise<void> {
@@ -288,7 +287,7 @@ export class AudioDiskCache {
   dispose(): void {
     this.disposed = true;
     if (this.persistTimer) {
-      clearTimeout(this.persistTimer);
+      window.clearTimeout(this.persistTimer);
       this.persistTimer = null;
     }
     void this.persist();

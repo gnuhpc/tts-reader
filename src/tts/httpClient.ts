@@ -33,7 +33,7 @@ interface ObsidianRequestUrlFn {
 
 function getObsidianRequestUrl(): ObsidianRequestUrlFn | null {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-var-requires -- obsidian only resolves inside the Obsidian runtime; keep the lazy require with a Node fetch fallback
     const obs = require("obsidian") as { requestUrl?: ObsidianRequestUrlFn };
     if (typeof obs?.requestUrl === "function") {
       return obs.requestUrl;

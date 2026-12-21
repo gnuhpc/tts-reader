@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import WebSocket from "ws";
+import { httpRequest } from "./httpClient";
 import {
   ReadifyPluginSettings,
   SynthesizedChunk,
@@ -152,22 +153,21 @@ export class EdgeTtsProvider implements TtsProvider {
   async listVoices(): Promise<VoiceOption[]> {
     if (this.cachedVoices) return this.cachedVoices;
     try {
-      const resp = await fetch(
-        `${EDGE_VOICES_URL}&Sec-MS-GEC=${generateSecMsGec()}&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}`,
-        {
-          headers: {
-            "User-Agent": `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROMIUM_MAJOR_VERSION}.0.0.0 Safari/537.36 Edg/${CHROMIUM_MAJOR_VERSION}.0.0.0`,
-            "Accept-Language": "en-US,en;q=0.9",
-          },
-        }
-      );
+      const resp = await httpRequest({
+        url: `${EDGE_VOICES_URL}&Sec-MS-GEC=${generateSecMsGec()}&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}`,
+        method: "GET",
+        headers: {
+          "User-Agent": `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROMIUM_MAJOR_VERSION}.0.0.0 Safari/537.36 Edg/${CHROMIUM_MAJOR_VERSION}.0.0.0`,
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+      });
       if (!resp.ok) return CURATED_EDGE_VOICES;
-      const raw = (await resp.json()) as Array<{
+      const raw = resp.json<Array<{
         ShortName: string;
         FriendlyName?: string;
         Locale: string;
         Gender?: string;
-      }>;
+      }>>();
       const curatedIds = new Set(CURATED_EDGE_VOICES.map((v) => v.id));
       const extras: VoiceOption[] = raw
         .filter((r) => !curatedIds.has(r.ShortName))
@@ -237,12 +237,12 @@ export class EdgeTtsProvider implements TtsProvider {
       const cursorState = { searchFrom: 0 };
       let settled = false;
 
-      const timeout = setTimeout(() => {
+      const timeout = window.setTimeout(() => {
         finishError(new Error("Edge TTS synthesis timed out (15s)"));
       }, 15000);
 
       const cleanup = () => {
-        clearTimeout(timeout);
+        window.clearTimeout(timeout);
         signal?.removeEventListener("abort", onAbort);
         try {
           if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {

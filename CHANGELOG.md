@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0
+
+- Community review fixes: settings page headings now use `Setting.setHeading()`,
+  floating player positioning moved from inline styles to CSS classes, voice
+  panel loading states no longer use innerHTML, lint directive comments are
+  documented, popout-safe `window.setTimeout`, `vault.configDir` instead of a
+  hardcoded `.obsidian`, Edge voice catalog fetched via `requestUrl`/httpClient,
+  and misc typing/regex cleanups.
+- README: disclosure of the macOS system-proxy detection.
+
 ## 1.5.0
 
 - Per-document reading position memory: pause/stop/restart resumes from the

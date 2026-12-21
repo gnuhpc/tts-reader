@@ -105,7 +105,7 @@ export function cleanMarkdownWithOffsets(
         maskRange(lineStart, lineEnd);
       }
       // Markdown link reference definition: [ref]: https://... "title"
-      else if (/^[ \t]*\[[^\]\^]+\]:[ \t]*\S+.*$/.test(line)) {
+      else if (/^[ \t]*\[[^\]^]+\]:[ \t]*\S+.*$/.test(line)) {
         maskRange(lineStart, lineEnd);
       }
       // Markdown table separator row: | --- | :---: |
@@ -236,7 +236,7 @@ export function cleanMarkdownWithOffsets(
     maskRange(start, start + 1); // "["
     maskRange(start + 1 + textLen, end); // "](url)"
   }
-  for (const m of rawText.matchAll(/\[([^\]\^]+)\]\[[^\]]*\]/g)) {
+  for (const m of rawText.matchAll(/\[([^\]^]+)\]\[[^\]]*\]/g)) {
     if (m.index === undefined || keep[m.index] === 0) continue;
     const start = m.index;
     const textLen = m[1].length;

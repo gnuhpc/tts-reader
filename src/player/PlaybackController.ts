@@ -135,7 +135,7 @@ export class PlaybackController {
 
   private initDurations(segments: SpeechSegment[]): void {
     this.segmentDurations = segments.map((seg) => estimateSegmentDurationSec(seg.text));
-    this.realDurationFlags = new Array(segments.length).fill(false);
+    this.realDurationFlags = new Array<boolean>(segments.length).fill(false);
     this.localElapsedSec = 0;
   }
 

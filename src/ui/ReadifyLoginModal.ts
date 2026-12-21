@@ -52,14 +52,14 @@ interface ElectronRemoteLike {
 
 function getElectronRemote(): ElectronRemoteLike | null {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-var-requires -- electron is external and only present in the Obsidian desktop runtime
     const electron = require("electron") as { remote?: ElectronRemoteLike };
     if (electron?.remote?.BrowserWindow) return electron.remote;
   } catch {
     // ignore
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-var-requires -- @electron/remote is external and only present in the Obsidian desktop runtime
     const remote = require("@electron/remote") as ElectronRemoteLike;
     if (remote?.BrowserWindow) return remote;
   } catch {
@@ -288,7 +288,7 @@ export class ReadifyLoginModal {
       } catch {
         // ignore
       }
-      setTimeout(() => {
+      window.setTimeout(() => {
         void this.onAuthSuccess(auth).then(() => {
           new Notice(`已登录 Readify：${auth.userName}`);
         });

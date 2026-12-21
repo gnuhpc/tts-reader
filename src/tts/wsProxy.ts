@@ -58,7 +58,7 @@ function detectElectronArgvProxy(): string {
   const fromLocal = parseProxyFromArgv(process.argv || []);
   if (fromLocal) return fromLocal;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-var-requires -- electron is external and only present in the Obsidian desktop runtime
     const electron = require("electron") as { remote?: { process?: { argv?: string[] } } };
     const mainArgv = electron?.remote?.process?.argv;
     if (Array.isArray(mainArgv)) {
@@ -131,9 +131,9 @@ function createHttpConnectTlsSocket(
         servername: targetHost,
       });
       tlsSock.once("secureConnect", () => resolve(tlsSock));
-      tlsSock.once("error", (err) => {
+      tlsSock.once("error", (err: Error) => {
         socket.destroy();
-        reject(err);
+        reject(err instanceof Error ? err : new Error(String(err)));
       });
     });
 

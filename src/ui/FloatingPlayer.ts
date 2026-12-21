@@ -103,8 +103,7 @@ export class FloatingPlayer {
     if (s.floatingPlayerX >= 0 && s.floatingPlayerY >= 0) {
       root.style.left = `${Math.min(s.floatingPlayerX, Math.max(12, window.innerWidth - 80))}px`;
       root.style.top = `${Math.min(s.floatingPlayerY, Math.max(12, window.innerHeight - 60))}px`;
-      root.style.right = "auto";
-      root.style.bottom = "auto";
+      root.classList.add("readify-tts-positioned");
     }
 
     // Popover container (speed / voice selector)
@@ -329,8 +328,7 @@ export class FloatingPlayer {
       startY = e.clientY;
       origLeft = rect.left;
       origTop = rect.top;
-      root.style.right = "auto";
-      root.style.bottom = "auto";
+      root.classList.add("readify-tts-positioned");
       root.style.left = `${origLeft}px`;
       root.style.top = `${origTop}px`;
       e.preventDefault();
@@ -424,7 +422,8 @@ export class FloatingPlayer {
       Array.from(tabs.children).forEach((el) => {
         el.classList.toggle("is-active", (el as HTMLElement).dataset.pid === pid);
       });
-      listEl.innerHTML = `<div class="readify-tts-voice-loading">正在加载音色列表...</div>`;
+      listEl.empty();
+      listEl.createDiv({ cls: "readify-tts-voice-loading", text: "正在加载音色列表..." });
       const provider = this.registry.get(pid);
       let voices: VoiceOption[] = [];
       try {
@@ -451,7 +450,8 @@ export class FloatingPlayer {
         listEl.appendChild(loginRow);
       }
       if (voices.length === 0) {
-        listEl.innerHTML = `<div class="readify-tts-voice-loading">暂无可用音色，请先在设置中配置该引擎</div>`;
+        listEl.empty();
+        listEl.createDiv({ cls: "readify-tts-voice-loading", text: "暂无可用音色，请先在设置中配置该引擎" });
         return;
       }
 

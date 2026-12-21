@@ -65,8 +65,17 @@
   user-select: none;
 }
 
-.readify-tts-hidden {
-  display: none !important;
+.readify-tts-floating-root.readify-tts-positioned {
+  right: auto;
+  bottom: auto;
+}
+
+.readify-tts-floating-root.readify-tts-hidden,
+.readify-tts-popover.readify-tts-hidden,
+.readify-tts-status.readify-tts-hidden,
+.readify-tts-capsule.readify-tts-hidden,
+.readify-tts-mini-pill.readify-tts-hidden {
+  display: none;
 }
 
 .readify-tts-capsule {

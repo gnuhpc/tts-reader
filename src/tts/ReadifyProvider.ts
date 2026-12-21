@@ -679,12 +679,12 @@ export class ReadifyProvider implements TtsProvider {
       const assembler = new ReadifyRequestAssembler();
       let settled = false;
 
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         finishErr(new Error(`Readify WebSocket TTS timeout (${SPEECH_WS_TIMEOUT_MS / 1000}s)`));
       }, SPEECH_WS_TIMEOUT_MS);
 
       const cleanup = () => {
-        clearTimeout(timer);
+        window.clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
         try {
           if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) {

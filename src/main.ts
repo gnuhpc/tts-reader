@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from "./settings";
 import { ProviderRegistry } from "./tts/ProviderRegistry";
 import { PlaybackController } from "./player/PlaybackController";
 import { exportSegmentsToAudio, sanitizeAudioFileName, SegmentAudioCache } from "./player/AudioExporter";
-import { AudioDiskCache, formatCacheBytes, makeAudioCacheKey } from "./player/AudioDiskCache";
+import { AudioDiskCache, makeAudioCacheKey } from "./player/AudioDiskCache";
 import { DocumentAdapter } from "./adapters/DocumentAdapter";
 import { EditorAdapter, readifyHighlightField } from "./adapters/EditorAdapter";
 import { ReadingViewAdapter } from "./adapters/ReadingViewAdapter";
@@ -13,7 +13,7 @@ import { PdfViewAdapter } from "./adapters/PdfViewAdapter";
 import { FloatingPlayer } from "./ui/FloatingPlayer";
 import { ReadifySettingTab } from "./ui/SettingsTab";
 import { ReadifyLoginModal } from "./ui/ReadifyLoginModal";
-import { READIFY_DEFAULT_VOICE_ID, READIFY_REGION_ENDPOINTS, normalizeReadifyVoiceId } from "./tts/ReadifyProvider";
+import { READIFY_REGION_ENDPOINTS, normalizeReadifyVoiceId } from "./tts/ReadifyProvider";
 
 export default class ReadifyTtsPlugin extends Plugin {
   pluginSettings: ReadifyPluginSettings = { ...DEFAULT_SETTINGS };
@@ -47,7 +47,7 @@ export default class ReadifyTtsPlugin extends Plugin {
     this.audioDiskCache = new AudioDiskCache({
       cacheDir: path.join(
         vaultBasePath,
-        this.manifest.dir ?? path.join(".obsidian", "plugins", this.manifest.id),
+        this.manifest.dir ?? path.join(this.app.vault.configDir, "plugins", this.manifest.id),
         "cache"
       ),
       maxBytes: Math.max(1, this.pluginSettings.audioCacheMaxMb) * 1024 * 1024,

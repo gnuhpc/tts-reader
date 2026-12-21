@@ -21,10 +21,10 @@ export class ReadifySettingTab extends PluginSettingTab {
     containerEl.empty();
     const s: ReadifyPluginSettings = this.plugin.pluginSettings;
 
-    containerEl.createEl("h2", { text: "TTS Reader 设置" });
+    new Setting(containerEl).setName("TTS Reader 设置").setHeading();
 
     // === 1. Active Engine & Playback ===
-    containerEl.createEl("h3", { text: "1. 朗读引擎与播放控制" });
+    new Setting(containerEl).setName("1. 朗读引擎与播放控制").setHeading();
 
     new Setting(containerEl)
       .setName("默认 TTS 引擎")
@@ -63,7 +63,6 @@ export class ReadifySettingTab extends PluginSettingTab {
         slider
           .setLimits(0.5, 3.0, 0.25)
           .setValue(s.playbackRate)
-          .setDynamicTooltip()
           .onChange(async (val) => {
             await this.plugin.controller.setRate(val);
           })
@@ -107,7 +106,6 @@ export class ReadifySettingTab extends PluginSettingTab {
         slider
           .setLimits(0, 5, 1)
           .setValue(s.prefetchCount)
-          .setDynamicTooltip()
           .onChange(async (v) => {
             s.prefetchCount = v;
             await this.plugin.saveSettings();
@@ -125,7 +123,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       );
 
     // === 2. Edge Neural TTS ===
-    containerEl.createEl("h3", { text: "2. Edge Neural TTS（默认免费）" });
+    new Setting(containerEl).setName("2. Edge Neural TTS（默认免费）").setHeading();
     new Setting(containerEl)
       .setName("Edge 默认音色")
       .setDesc("内置精选自然中英文音色；播放器内也可随时浏览全部在线音色")
@@ -154,7 +152,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       );
 
     // === 3. Readify AI (official speech gateway) ===
-    containerEl.createEl("h3", { text: "3. Readify AI（官方语音网关）" });
+    new Setting(containerEl).setName("3. Readify AI（官方语音网关）").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
       text: "直连 Readify 官方流式语音网关：HMAC-SHA1 签名换取短期 speech-auth-v2 令牌 + 国内/海外双线路 WebSocket 流式合成，无需登录即可朗读全部 300+ 官方音色（含词级高亮）。登录账号仅用于同步你的个人克隆音色。",
@@ -286,7 +284,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       });
 
     // === 4. OpenAI-Compatible TTS ===
-    containerEl.createEl("h3", { text: "4. OpenAI 兼容 TTS" });
+    new Setting(containerEl).setName("4. OpenAI 兼容 TTS").setHeading();
 
     new Setting(containerEl)
       .setName("OpenAI Base URL")
@@ -355,7 +353,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       });
 
     // === 5. Qwen / DashScope TTS ===
-    containerEl.createEl("h3", { text: "5. Qwen / 阿里云百炼 TTS" });
+    new Setting(containerEl).setName("5. Qwen / 阿里云百炼 TTS").setHeading();
 
     new Setting(containerEl)
       .setName("Qwen Base URL")
@@ -424,7 +422,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       });
 
     // === 6. Markdown Cleaning ===
-    containerEl.createEl("h3", { text: "6. Markdown 朗读清洗规则" });
+    new Setting(containerEl).setName("6. Markdown 朗读清洗规则").setHeading();
 
     const cleanFlags: Array<[keyof ReadifyPluginSettings["cleanOptions"], string, string]> = [
       ["skipFrontmatter", "跳过 YAML Frontmatter", "自动忽略笔记顶部的 --- 属性区"],
@@ -449,7 +447,7 @@ export class ReadifySettingTab extends PluginSettingTab {
     }
 
     // === 7. Audio Export ===
-    containerEl.createEl("h3", { text: "7. 朗读音频导出" });
+    new Setting(containerEl).setName("7. 朗读音频导出").setHeading();
 
     new Setting(containerEl)
       .setName("音频导出目录")
@@ -475,7 +473,7 @@ export class ReadifySettingTab extends PluginSettingTab {
       );
 
     // === 8. Audio disk cache ===
-    containerEl.createEl("h3", { text: "8. 音频磁盘缓存" });
+    new Setting(containerEl).setName("8. 音频磁盘缓存").setHeading();
 
     const cacheStatsEl = containerEl.createEl("p", {
       cls: "setting-item-description",

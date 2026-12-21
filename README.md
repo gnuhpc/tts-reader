@@ -20,7 +20,7 @@ Install from the Obsidian community plugin browser (search "TTS Reader"), or via
 - **Edge Neural TTS** sends the text of each segment to Microsoft's public Edge TTS endpoint for synthesis. No account needed.
 - **Readify AI gateway** sends segment text to Readify's official speech service (`speech.readifyai.com` / `speech.aicubes.cn`) using the public client credentials of Readify's official apps (no user account binding; overridable in settings with your own licensed credentials). Optional web login (for personal cloned voices) is performed in an embedded official login page; its tokens are stored only in the plugin's local `data.json`.
 - **OpenAI-compatible / DashScope** backends send segment text to the endpoint you configure, with the API key you provide. Keys are stored locally in `data.json` and never leave your machine except to that endpoint.
-- The plugin contains no telemetry, no ads, and no self-update code.
+- The plugin contains no telemetry, no ads, and no self-update code. On macOS it may read the system proxy setting via the read-only `scutil --proxy` command so synthesis traffic can follow your proxy configuration.
 
 ## Development
 

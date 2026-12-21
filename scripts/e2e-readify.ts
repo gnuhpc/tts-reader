@@ -10,6 +10,11 @@
  */
 import { ReadifyProvider } from "../src/tts/ReadifyProvider";
 
+// Node shim: providers use window.* timers for Obsidian popout compatibility.
+if (typeof (globalThis as { window?: unknown }).window === "undefined") {
+  (globalThis as { window?: unknown }).window = globalThis;
+}
+
 const userLikeSettings = {
   readifyBaseUrl: "https://readifyapp.voiceclub.cn",
   readifyRegion: "domestic",
