@@ -100,6 +100,9 @@ export interface HighlightTarget {
 export interface PlaybackPositionRecord {
   filePath: string;
   segmentIndex: number;
+  /** Playback offset within the segment audio, in seconds. */
+  offsetSec: number;
+  /** Character offset of the segment start in the source document. */
   sourceOffset: number;
   pageNumber?: number;
   updatedAt: number;

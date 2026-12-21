@@ -1,7 +1,7 @@
 {
   "id": "tts-reader",
   "name": "TTS Reader",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "minAppVersion": "1.6.0",
   "description": "Read Markdown notes and PDFs aloud with real-time sentence/word follow-along highlighting, clean Markdown speech filtering, draggable floating player, pluggable TTS backends (Edge Neural, Readify AI, OpenAI, DashScope, Web Speech), and MP3/WAV audio export.",
   "author": "gnuhpc",

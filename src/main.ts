@@ -60,6 +60,9 @@ export default class ReadifyTtsPlugin extends Plugin {
       () => this.saveSettings(),
       this.audioDiskCache
     );
+    this.controller.onPositionResumed = ({ segmentIndex, totalSegments }) => {
+      new Notice(`已从上次位置继续：第 ${segmentIndex + 1} / ${totalSegments} 句`, 3500);
+    };
 
     this.floatingPlayer = new FloatingPlayer(
       this.controller,

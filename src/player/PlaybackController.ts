@@ -1,4 +1,5 @@
 import {
+  PlaybackPositionRecord,
   PlaybackSnapshot,
   PlaybackStatus,
   ReadifyPluginSettings,
@@ -18,6 +19,52 @@ import {
 
 export type SnapshotListener = (snapshot: PlaybackSnapshot) => void;
 
+export interface PositionResumedInfo {
+  segmentIndex: number;
+  totalSegments: number;
+  offsetSec: number;
+}
+
+const MAX_POSITION_RECORDS = 100;
+
+/**
+ * Picks the segment to resume from. Returns `exact: true` when the saved
+ * segment still starts at the saved source offset (same document state), so
+ * the caller may also restore the intra-segment audio offset; otherwise the
+ * segment containing the saved source offset is used (document edited) and
+ * the offset restarts at 0.
+ */
+export function resolveResumeIndex(
+  saved: PlaybackPositionRecord,
+  segments: SpeechSegment[],
+  fallback: number
+): { index: number; exact: boolean } {
+  if (saved.segmentIndex >= 0 && saved.segmentIndex < segments.length) {
+    if (segments[saved.segmentIndex].sourceStart === saved.sourceOffset) {
+      return { index: saved.segmentIndex, exact: true };
+    }
+  }
+  for (let i = 0; i < segments.length; i++) {
+    if (segments[i].sourceEnd > saved.sourceOffset) {
+      return { index: i, exact: false };
+    }
+  }
+  return { index: fallback, exact: false };
+}
+
+/** Keeps only the most recently updated position records (by updatedAt). */
+export function prunePositionRecords(
+  positions: Record<string, PlaybackPositionRecord>,
+  maxEntries = MAX_POSITION_RECORDS
+): void {
+  const keys = Object.keys(positions);
+  if (keys.length <= maxEntries) return;
+  keys
+    .sort((a, b) => (positions[a].updatedAt ?? 0) - (positions[b].updatedAt ?? 0))
+    .slice(0, keys.length - maxEntries)
+    .forEach((k) => delete positions[k]);
+}
+
 export class PlaybackController {
   private registry: ProviderRegistry;
   private audioEngine: AudioEngine;
@@ -36,6 +83,9 @@ export class PlaybackController {
   private adHocTitle = "";
   private listeners = new Set<SnapshotListener>();
   private runGeneration = 0;
+
+  /** Fired after a document resumes from a saved reading position. */
+  onPositionResumed?: (info: PositionResumedInfo) => void;
   private activeUtterance: SpeechSynthesisUtterance | null = null;
 
   constructor(
@@ -140,6 +190,8 @@ export class PlaybackController {
     this.segments = extracted.segments;
     this.initDurations(this.segments);
     let startIdx = extracted.startIndex;
+    let resumeOffsetSec = 0;
+    let resumedFromSaved = false;
 
     const settings = this.getSettings();
     if (
@@ -149,15 +201,25 @@ export class PlaybackController {
       settings.rememberPosition
     ) {
       const saved = settings.positions[adapter.filePath];
-      if (saved && saved.segmentIndex >= 0 && saved.segmentIndex < this.segments.length) {
-        startIdx = saved.segmentIndex;
+      if (saved) {
+        const resolved = resolveResumeIndex(saved, this.segments, startIdx);
+        startIdx = resolved.index;
+        resumeOffsetSec = resolved.exact ? Math.max(0, saved.offsetSec ?? 0) : 0;
+        resumedFromSaved = true;
       }
     }
 
     this.currentIndex = startIdx;
     this.errorMessage = undefined;
     this.audioEngine.setPlaybackRate(settings.playbackRate);
-    await this.playSegmentAt(this.currentIndex);
+    await this.playSegmentAt(this.currentIndex, resumeOffsetSec);
+    if (resumedFromSaved) {
+      this.onPositionResumed?.({
+        segmentIndex: startIdx,
+        totalSegments: this.segments.length,
+        offsetSec: resumeOffsetSec,
+      });
+    }
     return true;
   }
 
@@ -197,6 +259,7 @@ export class PlaybackController {
       this.audioEngine.pause();
     }
     this.status = "paused";
+    this.persistCurrentOffset();
     this.emit();
   }
 
@@ -314,6 +377,7 @@ export class PlaybackController {
 
   stop(clearAdapter = true): void {
     this.runGeneration++;
+    this.persistCurrentOffset();
     this.audioEngine.stopAndReset();
     this.cancelWebSpeech();
     this.adapter?.clearHighlight();
@@ -342,23 +406,42 @@ export class PlaybackController {
     }
   }
 
-  private persistPosition(segment: SpeechSegment): void {
+  private persistPosition(segment: SpeechSegment, offsetSec = 0): void {
     const settings = this.getSettings();
     if (!settings.rememberPosition || !this.adapter?.filePath) return;
     settings.positions[this.adapter.filePath] = {
       filePath: this.adapter.filePath,
       segmentIndex: this.currentIndex,
+      offsetSec: Math.max(0, offsetSec),
       sourceOffset: segment.sourceStart,
       pageNumber: segment.pageNumber,
       updatedAt: Date.now(),
     };
+    prunePositionRecords(settings.positions);
     void this.saveSettings();
+  }
+
+  private persistCurrentOffset(): void {
+    if (this.status !== "playing" && this.status !== "paused") return;
+    const segment = this.segments[this.currentIndex];
+    if (!segment) return;
+    const offsetSec = this.audioEngine.getCurrentTimeSec() || this.localElapsedSec;
+    this.persistPosition(segment, offsetSec);
+  }
+
+  private clearFinishedPosition(): void {
+    const settings = this.getSettings();
+    if (this.adapter?.filePath && settings.positions[this.adapter.filePath]) {
+      delete settings.positions[this.adapter.filePath];
+      void this.saveSettings();
+    }
   }
 
   private async playSegmentAt(index: number, startOffsetSec = 0): Promise<void> {
     const gen = ++this.runGeneration;
     const segment = this.segments[index];
     if (!segment) {
+      this.clearFinishedPosition();
       this.stop(true);
       return;
     }
@@ -372,7 +455,7 @@ export class PlaybackController {
     this.localElapsedSec = Math.max(0, startOffsetSec);
     this.status = "loading";
     this.errorMessage = undefined;
-    this.persistPosition(segment);
+    this.persistPosition(segment, Math.max(0, startOffsetSec));
 
     if (settings.highlightSentence) {
       this.adapter?.highlight({ segment }, settings.autoScroll);
