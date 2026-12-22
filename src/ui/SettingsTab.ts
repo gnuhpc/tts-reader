@@ -4,6 +4,11 @@ import { ReadifyPluginSettings, TtsProviderId } from "../types";
 import { CURATED_EDGE_VOICES } from "../tts/EdgeTtsProvider";
 import { READIFY_REGION_ENDPOINTS } from "../tts/ReadifyProvider";
 import { DashScopeTtsProvider } from "../tts/DashScopeTtsProvider";
+import { OPENAI_TTS_VOICES } from "../tts/OpenAiTtsProvider";
+
+const OPENAI_VOICE_OPTIONS: Record<string, string> = Object.fromEntries(
+  OPENAI_TTS_VOICES.map((v) => [v.id, v.name])
+);
 import { ReadifyLoginModal } from "./ReadifyLoginModal";
 import { formatCacheBytes } from "../player/AudioDiskCache";
 import { setUiLang, resolveUiLang, t } from "../i18n";
@@ -36,6 +41,7 @@ function providerOptions(): Record<string, string> {
   return {
     edge: t("settings.provider.option.edge"),
     readify: t("settings.provider.option.readify"),
+    openai: t("settings.provider.option.openai"),
     dashscope: t("settings.provider.option.dashscope"),
     webspeech: t("settings.provider.option.webspeech"),
   };
@@ -264,6 +270,49 @@ export class ReadifySettingTab extends PluginSettingTab {
                 "readifySpeechAppKey"
               ),
             ],
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: t("settings.groupOpenai"),
+        items: [
+          {
+            name: t("settings.openaiBaseUrl.name"),
+            desc: t("settings.openaiBaseUrl.desc"),
+            control: {
+              type: "text",
+              key: "openaiTtsBaseUrl",
+              placeholder: "https://api.openai.com/v1",
+              defaultValue: "https://api.openai.com/v1",
+            },
+          },
+          this.passwordSetting(
+            t("settings.openaiKey.name"),
+            t("settings.openaiKey.desc"),
+            "sk-...",
+            "openaiTtsApiKey"
+          ),
+          {
+            name: t("settings.openaiModel.name"),
+            desc: t("settings.openaiModel.desc"),
+            control: {
+              type: "dropdown",
+              key: "openaiTtsModel",
+              options: {
+                "gpt-4o-mini-tts": "gpt-4o-mini-tts (推荐)",
+                "tts-1": "tts-1 (低延迟)",
+                "tts-1-hd": "tts-1-hd (高质量)",
+              },
+            },
+          },
+          {
+            name: t("settings.openaiVoice.name"),
+            control: {
+              type: "dropdown",
+              key: "openaiTtsVoice",
+              options: OPENAI_VOICE_OPTIONS,
+            },
           },
         ],
       },
