@@ -292,14 +292,7 @@ export class ReadifySettingTab extends PluginSettingTab {
             desc: t("settings.dashscopeModel.desc"),
             render: (setting: Setting) => {
               setting.addDropdown((dd) => {
-                const models: Array<[string, string]> = [
-                  ["qwen3-tts-flash", "qwen3-tts-flash (推荐)"],
-                  ["qwen3-tts-flash-realtime", "qwen3-tts-flash-realtime"],
-                  ["qwen-audio-3.1-tts-flash", "qwen-audio-3.1-tts-flash"],
-                  ["qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-plus"],
-                  ["cosyvoice-v3-flash", "cosyvoice-v3-flash"],
-                  ["cosyvoice-v3-plus", "cosyvoice-v3-plus"],
-                ];
+                const models = DashScopeTtsProvider.WORKING_MODELS;
                 for (const [id, name] of models) dd.addOption(id, name);
                 const current = this.plugin.pluginSettings.dashscopeTtsModel || "qwen3-tts-flash";
                 dd.setValue(models.some(([id]) => id === current) ? current : "qwen3-tts-flash");
@@ -313,10 +306,12 @@ export class ReadifySettingTab extends PluginSettingTab {
             name: t("settings.dashscopeVoice.name"),
             render: (setting: Setting) => {
               setting.addDropdown((dd) => {
-                for (const v of DashScopeTtsProvider.KNOWN_VOICES) {
+                const model = this.plugin.pluginSettings.dashscopeTtsModel || "qwen3-tts-flash";
+                const voices = DashScopeTtsProvider.MODEL_VOICES[model] || DashScopeTtsProvider.MODEL_VOICES["qwen3-tts-flash"];
+                for (const v of voices) {
                   dd.addOption(v.id, v.name);
                 }
-                dd.setValue(this.plugin.pluginSettings.dashscopeTtsVoice || "Cherry");
+                dd.setValue(this.plugin.pluginSettings.dashscopeTtsVoice || voices[0]?.id || "Cherry");
                 dd.onChange(async (v) => {
                   await this.plugin.pluginSettingsAssign("dashscopeTtsVoice", v);
                 });
