@@ -26,38 +26,7 @@ export class DashScopeTtsProvider implements TtsProvider {
   }
 
   async listVoices(): Promise<VoiceOption[]> {
-    const s = this.getSettings();
-    const apiKey = s.dashscopeApiKey.trim();
-    if (!apiKey) return this.fallbackVoices();
-    if (this.cachedModels) return this.cachedModels;
-
-    const modelsUrl = (
-      s.dashscopeTtsBaseUrl.trim() ||
-      "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    ).replace(/\/+$/, "");
-
-    try {
-      const resp = await httpRequest({
-        url: `${modelsUrl}/models`,
-        method: "GET",
-        headers: { Authorization: `Bearer ${apiKey}` },
-      });
-      if (!resp.ok) return this.fallbackVoices();
-      const json = resp.json<{ data?: Array<{ id: string }> }>();
-      const ttsModels = (json.data || [])
-        .map((m) => m.id)
-        .filter((id) => /tts|speech|voice/i.test(id) && !/realtime|asr/i.test(id));
-      const voices = ttsModels.map((model) => ({
-        id: model,
-        name: model,
-        lang: "zh-CN",
-        provider: "dashscope" as const,
-      }));
-      this.cachedModels = voices.length > 0 ? voices : this.fallbackVoices();
-      return this.cachedModels;
-    } catch {
-      return this.fallbackVoices();
-    }
+    return DashScopeTtsProvider.KNOWN_VOICES;
   }
 
   private fallbackVoices(): VoiceOption[] {
@@ -85,8 +54,8 @@ export class DashScopeTtsProvider implements TtsProvider {
       throw new Error(t("provider.dashscopeNoKey"));
     }
 
-    const model = options.voiceId || s.dashscopeTtsModel.trim() || "qwen3-tts-flash";
-    const voice = s.dashscopeTtsVoice.trim() || "Cherry";
+    const model = s.dashscopeTtsModel.trim() || "qwen3-tts-flash";
+    const voice = options.voiceId || s.dashscopeTtsVoice.trim() || "Cherry";
 
     // Synthesis always goes through the native DashScope API — the
     // compatible-mode chat/completions endpoint does not support TTS.
@@ -140,8 +109,7 @@ export class DashScopeTtsProvider implements TtsProvider {
   async testConnection(): Promise<{ ok: boolean; message: string }> {
     try {
       const voices = await this.listVoices();
-      const model = this.getSettings().dashscopeTtsModel.trim() || "qwen3-tts-flash";
-      const res = await this.synthesize(t("provider.dashscopeTestText"), { voiceId: model });
+      const res = await this.synthesize(t("provider.dashscopeTestText"), { voiceId: this.getSettings().dashscopeTtsVoice || "Cherry" });
       return {
         ok: res.audioData.byteLength > 0,
         message: `DashScope TTS 正常（${voices.length} 个模型，返回 ${res.audioData.byteLength} 字节音频）`,

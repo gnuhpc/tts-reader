@@ -287,12 +287,6 @@ export class ReadifySettingTab extends PluginSettingTab {
             "sk-...",
             "dashscopeApiKey"
           ),
-          this.actionButton(
-            t("settings.dashscopeTest.name"),
-            t("settings.dashscopeTest.desc"),
-            t("settings.dashscopeTest.name"),
-            () => void this.runEngineTest("dashscope")
-          ),
           {
             name: t("settings.dashscopeModel.name"),
             desc: t("settings.dashscopeModel.desc"),
