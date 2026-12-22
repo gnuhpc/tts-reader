@@ -1,6 +1,6 @@
 {
   "name": "tts-reader",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "AI text-to-speech reader for Obsidian with real-time follow-along highlighting (Markdown & PDF), draggable floating player, MP3/WAV export, and pluggable TTS backends (Edge Neural, Readify AI, OpenAI, DashScope, Web Speech).",
   "main": "main.js",
   "scripts": {

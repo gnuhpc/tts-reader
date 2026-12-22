@@ -134,6 +134,26 @@ export class PlaybackController {
     };
   }
 
+  /**
+   * Immediately kicks off synthesis for segments [currentIndex, currentIndex + prefetchCount]
+   * in parallel. Called on startDocument and on resume to keep the pipeline warm.
+   */
+  private warmupPipeline(settings?: ReadifyPluginSettings): void {
+    const s = settings ?? this.getSettings();
+    if (s.providerId === "webspeech") return;
+    const provider = this.registry.get(s.providerId);
+    if (provider.id === "webspeech") return;
+    const voiceId = this.registry.getActiveVoiceId(s);
+    const depth = Math.max(1, s.prefetchCount);
+    const texts = this.segments
+      .slice(this.currentIndex, this.currentIndex + depth + 1)
+      .map((seg) => seg.text)
+      .filter((t) => t.trim());
+    if (texts.length > 0) {
+      this.audioEngine.prefetch(provider, texts, { voiceId, rate: 1.0 });
+    }
+  }
+
   private initDurations(segments: SpeechSegment[]): void {
     this.segmentDurations = segments.map((seg) => estimateSegmentDurationSec(seg.text));
     this.realDurationFlags = new Array<boolean>(segments.length).fill(false);
@@ -213,6 +233,11 @@ export class PlaybackController {
     this.currentIndex = startIdx;
     this.errorMessage = undefined;
     this.audioEngine.setPlaybackRate(settings.playbackRate);
+
+    // Kick off synthesis for the current + next N segments immediately,
+    // in parallel, so the pipeline is warm before playback begins.
+    this.warmupPipeline(settings);
+
     await this.playSegmentAt(this.currentIndex, resumeOffsetSec);
     if (resumedFromSaved) {
       this.onPositionResumed?.({
@@ -247,6 +272,7 @@ export class PlaybackController {
     } else if (this.status === "paused") {
       await this.resume();
     } else if (this.segments.length > 0) {
+      this.warmupPipeline();
       await this.playSegmentAt(this.currentIndex);
     }
   }
@@ -266,6 +292,7 @@ export class PlaybackController {
 
   async resume(): Promise<void> {
     if (this.status !== "paused") return;
+    this.warmupPipeline();
     const providerId = this.getSettings().providerId;
     if (providerId === "webspeech" && typeof window !== "undefined" && "speechSynthesis" in window) {
       if (this.activeUtterance) {
