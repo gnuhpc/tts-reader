@@ -304,18 +304,23 @@ export class ReadifySettingTab extends PluginSettingTab {
           },
           {
             name: t("settings.dashscopeVoice.name"),
+            desc: "音色 ID，如 Cherry、Ethan、longanhuan_v3.1",
             render: (setting: Setting) => {
-              setting.addDropdown((dd) => {
-                const model = this.plugin.pluginSettings.dashscopeTtsModel || "qwen3-tts-flash";
-                const voices = DashScopeTtsProvider.MODEL_VOICES[model] || DashScopeTtsProvider.MODEL_VOICES["qwen3-tts-flash"];
-                for (const v of voices) {
-                  dd.addOption(v.id, v.name);
-                }
-                dd.setValue(this.plugin.pluginSettings.dashscopeTtsVoice || voices[0]?.id || "Cherry");
-                dd.onChange(async (v) => {
-                  await this.plugin.pluginSettingsAssign("dashscopeTtsVoice", v);
-                });
+              setting.addText((txt) => {
+                txt.setPlaceholder("Cherry")
+                  .setValue(this.plugin.pluginSettings.dashscopeTtsVoice || "Cherry")
+                  .onChange(async (v) => {
+                    await this.plugin.pluginSettingsAssign("dashscopeTtsVoice", v.trim());
+                  });
               });
+              setting.addButton((btn) =>
+                btn.setButtonText("音色列表").onClick(() => {
+                  window.open(
+                    "https://help.aliyun.com/zh/model-studio/tts-voice-list/",
+                    "_blank"
+                  );
+                })
+              );
             },
           },
         ],
